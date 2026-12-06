@@ -74,21 +74,21 @@ const Share = (function () {
     if (es()) {
       if (name) {
         return next
-          ? 'Hola, estos son los próximos 7 días de ' + name + ', de Full Score.'
-          : 'Hola, esta es la semana de ' + name + ', de Full Score.';
+          ? 'Hola, estos son los próximos 7 días de ' + name + ', de Full Score™.'
+          : 'Hola, esta es la semana de ' + name + ', de Full Score™.';
       }
       return next
-        ? 'Hola, este es el plan de los próximos 7 días, de Full Score.'
-        : 'Hola, este es el plan de esta semana, de Full Score.';
+        ? 'Hola, este es el plan de los próximos 7 días, de Full Score™.'
+        : 'Hola, este es el plan de esta semana, de Full Score™.';
     }
     if (name) {
       return next
-        ? 'Hi, this is ' + name + '\'s next 7 days from Full Score.'
-        : 'Hi, this is ' + name + '\'s week from Full Score.';
+        ? 'Hi, this is ' + name + '\'s next 7 days from Full Score™.'
+        : 'Hi, this is ' + name + '\'s week from Full Score™.';
     }
     return next
-      ? 'Hi, here is the plan for the next 7 days from Full Score.'
-      : 'Hi, here is this week\'s plan from Full Score.';
+      ? 'Hi, here is the plan for the next 7 days from Full Score™.'
+      : 'Hi, here is this week\'s plan from Full Score™.';
   }
 
   function emptyLine(range) {
@@ -104,8 +104,8 @@ const Share = (function () {
 
   function footer() {
     return es()
-      ? 'Enviado desde Full Score by The GUS Experience'
-      : 'Sent from Full Score by The GUS Experience';
+      ? 'Enviado desde Full Score™ by The GUS Experience™'
+      : 'Sent from Full Score™ by The GUS Experience™';
   }
 
   function build(range) {
@@ -144,10 +144,10 @@ const Share = (function () {
     const name = firstName();
     if (es()) {
       if (name) return range === 'next7' ? 'Los próximos 7 días de ' + name : 'La semana de ' + name;
-      return range === 'next7' ? 'Próximos 7 días, de Full Score' : 'Esta semana, de Full Score';
+      return range === 'next7' ? 'Próximos 7 días, de Full Score™' : 'Esta semana, de Full Score™';
     }
-    if (name) return range === 'next7' ? name + '\'s next 7 days' : name + '\'s week from Full Score';
-    return range === 'next7' ? 'Next 7 days from Full Score' : 'This week from Full Score';
+    if (name) return range === 'next7' ? name + '\'s next 7 days' : name + '\'s week from Full Score™';
+    return range === 'next7' ? 'Next 7 days from Full Score™' : 'This week from Full Score™';
   }
 
   function copy(text) {

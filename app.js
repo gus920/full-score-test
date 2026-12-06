@@ -80,7 +80,7 @@ function renderWelcome(root) {
   let sports = '';
   root.appendChild(h('section', { class: 'welcome' },
     h('img', { class: 'welcome-mascot', src: './assets/mascot-512.png', alt: 'The GUS Experience mascot' }),
-    h('h2', null, 'Welcome to ' + APP_SHORT_NAME + '.'),
+    h('h2', null, 'Welcome to ' + APP_NAME_TM + '.'),
     h('p', { class: 'tagline' }, APP_TAGLINE),
     h('p', { class: 'credit-line' }, APP_CREDIT),
     h('ul', { class: 'welcome-list' },

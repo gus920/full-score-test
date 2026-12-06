@@ -118,16 +118,17 @@ const LEGAL_PAGES = {
   },
 
   about: {
-    title: 'About ' + APP_SHORT_NAME,
+    title: 'About ' + APP_SHORT_NAME + '™',
     sections: [
       { h: 'Stay safe', p: [ null ] },
       { h: 'What it is for', p: [
-        APP_NAME + ' is an educational tool only. It is not therapy, medical care, diagnosis, training or nutrition advice.'
+        APP_NAME_TM + ' is an educational tool only. It is not therapy, medical care, diagnosis, training or nutrition advice.'
       ] },
       { h: 'Version', p: [ null ] },
       { h: 'Credits', p: [
         APP_CREDIT,
-        'Made by Coach Gus Kennedy and The GUS Experience, an educational brand of What-A-Rush Media LLC. The mascot and the GUS Experience name are brand marks of What-A-Rush Media LLC.',
+        'Made by Coach Gus Kennedy and The GUS Experience™, an educational brand of What-A-Rush Media LLC.',
+        'Full Score and The GUS Experience are trademarks of What-A-Rush Media LLC.',
         'Built with plain HTML, CSS and JavaScript. Nothing loads from other sites.',
         'The photo reader uses Tesseract.js and Tesseract language data, open source under the Apache License 2.0. The license files are in the app folder vendor/ocr.',
         'Study guides marked Sample were written with the help of an AI writing tool (Claude) and are checked by Coach Gus.'
@@ -140,7 +141,7 @@ const LEGAL_PAGES = {
 function legalText(key, sectionIndex, text) {
   if (text) return text;
   if (key === 'about' && sectionIndex === 0) return antiScamLine();
-  if (key === 'about' && sectionIndex === 2) return APP_NAME + ' version ' + APP_VERSION + '.';
+  if (key === 'about' && sectionIndex === 2) return APP_NAME_TM + ' version ' + APP_VERSION + '.';
   return '';
 }
 
