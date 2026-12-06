@@ -105,7 +105,7 @@ const Store = (function () {
   function defaults() {
     return {
       schema: SCHEMA,
-      profile: { name: '', sports: '', welcomed: false, thing: '', thingOther: '' },
+      profile: { name: '', sports: '', welcomed: false, thing: '', thingOther: '', calendar: 'google' },
       tasks: [],
       events: [],
       cases: [],
@@ -292,7 +292,8 @@ const Store = (function () {
       sports: str(own(p, 'sports'), LIMITS.short),
       welcomed: own(p, 'welcomed') === true,
       thing: THINGS.indexOf(own(p, 'thing')) >= 0 ? own(p, 'thing') : '',
-      thingOther: str(own(p, 'thingOther'), 30)
+      thingOther: str(own(p, 'thingOther'), 30),
+      calendar: own(p, 'calendar') === 'apple' ? 'apple' : 'google'
     };
     out.tasks = cleanList(tasks, LIMITS.tasks, cleanTask);
     out.events = cleanList(events, LIMITS.events, cleanEvent);
@@ -374,7 +375,7 @@ const Store = (function () {
     const d = defaults();
     const today = Dates.today();
     const mon = Dates.monday(today);
-    d.profile = { name: 'Jordan', sports: 'Basketball', welcomed: true, thing: 'basketball', thingOther: '' };
+    d.profile = { name: 'Jordan', sports: 'Basketball', welcomed: true, thing: 'basketball', thingOther: '', calendar: 'google' };
     d.flags.offlineToast = true;
     const T = function (title, subject, offset, est, done) {
       return {
@@ -473,6 +474,13 @@ const Store = (function () {
       save();
     },
     THINGS: THINGS,
+    setCalendar(value) {
+      data.profile.calendar = value === 'apple' ? 'apple' : 'google';
+      save();
+    },
+    calendarPref() {
+      return data && data.profile && data.profile.calendar === 'apple' ? 'apple' : 'google';
+    },
     setThing(thing, other) {
       data.profile.thing = THINGS.indexOf(thing) >= 0 ? thing : '';
       data.profile.thingOther = data.profile.thing === 'other' ? str(other, 30) : '';
