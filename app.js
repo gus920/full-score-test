@@ -144,6 +144,7 @@ function start() {
     if (kind === 'recovered') toast('Your saved plans could not be read, so you are starting fresh. A copy is kept on this phone.');
     else toast('This browser is not letting the app save. Your plans work for now, but they will be gone when you close the app. Back up before you leave.');
   });
+  if (typeof Share !== 'undefined') Share.applyLang();
   buildChrome();
 
   window.addEventListener('beforeinstallprompt', function (e) {
