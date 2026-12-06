@@ -27,6 +27,7 @@
 html, body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: #E3EAF4;
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -64,8 +65,12 @@ h1, h2, h3, p { margin: 0; }
 
 #app {
   max-width: 480px;
+  height: 100%;
   height: 100vh;
   height: 100dvh;
+  height: 100svh;
+  max-height: 100%;
+  max-height: 100svh;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -74,6 +79,8 @@ h1, h2, h3, p { margin: 0; }
   position: relative;
   overflow: hidden;
 }
+/* The test banner is inside #app, so it already uses the top safe area. */
+#app:has(.test-banner) .topbar { padding-top: 8px; }
 
 /* Header */
 .topbar {
@@ -149,6 +156,8 @@ h1, h2, h3, p { margin: 0; }
   width: 100%;
   transition: transform 0.1s ease;
 }
+a.btn { text-decoration: none; color: inherit; box-sizing: border-box; }
+a.btn.btn-secondary { color: var(--blue); }
 .btn:active { transform: scale(0.98); }
 .btn-primary { background: var(--orange); color: var(--navy); }
 .btn-secondary { background: var(--white); color: var(--blue); border-color: var(--blue); }

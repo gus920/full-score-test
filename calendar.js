@@ -186,14 +186,34 @@ const Cal = (function () {
     return url;
   }
 
+  function isIos() {
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalone() {
+    return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  /* Android and desktop: save a .ics file. iOS ignores a download of a blob, especially
+     from the home screen app, so we open the file instead (often in Safari, which can Add it). */
   function download(item, alertId) {
-    const blob = new Blob([build(item, alertId)], { type: 'text/calendar;charset=utf-8' });
+    const ics = build(item, alertId);
+    const name = fileName(item);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    if (isIos()) {
+      const dataUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+      const win = window.open(dataUrl, '_blank');
+      if (!win) window.location.href = dataUrl;
+      return 'ios-open';
+    }
     const url = URL.createObjectURL(blob);
-    const a = h('a', { href: url, download: fileName(item) });
+    const a = h('a', { href: url, download: name });
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    return 'download';
   }
 
   return {
@@ -205,7 +225,9 @@ const Cal = (function () {
     build: build,
     fileName: fileName,
     googleLink: googleLink,
-    download: download
+    download: download,
+    isIos: isIos,
+    isStandalone: isStandalone
   };
 })();
 
@@ -233,17 +255,28 @@ function openCalendarSheet(item) {
         body.appendChild(chipGroup('Remind me', alerts.map(function (a) {
           return chip(a.label, s.alert === a.id, function () { s.alert = a.id; draw('al-' + a.id); }, 'al-' + a.id);
         })));
+        const ios = Cal.isIos();
+        const home = ios && Cal.isStandalone();
         body.appendChild(h('div', { class: 'btn-row' },
           h('button', {
             class: 'btn btn-primary', type: 'button', 'data-k': 'cal-download',
             onclick: function () {
-              Cal.download(full, s.alert);
-              toast('Calendar file saved. Open it to add it to your calendar.');
+              const mode = Cal.download(full, s.alert);
+              if (mode === 'download') toast('Calendar file saved. Open it to add it to your calendar.');
+              else if (home) toast('If Calendar did not open, use Open in Google Calendar, or try this in Safari.');
+              else toast('If Calendar did not open, tap Open in Google Calendar.');
             }
-          }, icon('calendar', 22), 'Add to my calendar')));
-        body.appendChild(h('p', { class: 'sheet-text' }, 'Your phone saves a calendar file. Open it and tap Add. The reminder comes with it.'));
-        body.appendChild(h('p', { class: 'sheet-text' },
-          h('a', { class: 'link', href: Cal.googleLink(full), target: '_blank', rel: 'noopener noreferrer' }, 'Or open it in Google Calendar')));
+          }, icon('calendar', 22), ios ? 'Open in Calendar' : 'Add to my calendar'),
+          h('a', {
+            class: 'btn btn-secondary', href: Cal.googleLink(full), target: '_blank', rel: 'noopener noreferrer', 'data-k': 'cal-google'
+          }, 'Open in Google Calendar')));
+        if (home) {
+          body.appendChild(h('p', { class: 'sheet-text' }, 'You opened Full Score from your home screen. iPhone often cannot open a calendar file from a home screen app. Tap Open in Calendar (it may switch to Safari), or tap Open in Google Calendar. You can also open this link in Safari and try again.'));
+        } else if (ios) {
+          body.appendChild(h('p', { class: 'sheet-text' }, 'Tap Open in Calendar, then tap Add on the next screen. If nothing opens, tap Open in Google Calendar.'));
+        } else {
+          body.appendChild(h('p', { class: 'sheet-text' }, 'Your phone saves a calendar file. Open it and tap Add. The reminder comes with it.'));
+        }
         body.appendChild(h('p', { class: 'small-note' }, 'The Google link opens Google with the name and time of this item. Google uses your normal Google alerts.'));
         if (focusKey) {
           const el = body.querySelector('[data-k="' + focusKey + '"]');

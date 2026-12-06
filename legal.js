@@ -35,7 +35,7 @@ const LEGAL_PAGES = {
         'The app asks for the camera only through your phone\'s normal photo picker. It cannot see your camera or photos any other way.'
       ] },
       { h: 'Calendar files and Google Calendar', p: [
-        'Add to my calendar makes a calendar file on your phone. Your phone\'s calendar app opens it. We never see it.',
+        'Add to my calendar makes a calendar file on your phone, or opens Google Calendar if you choose that. We never see it.',
         'The Google Calendar link is optional. If you tap it, Google gets the name and time of that one item. Google has its own privacy policy.'
       ] },
       { h: 'Make it my sport', p: [

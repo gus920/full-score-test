@@ -144,7 +144,7 @@ function renderToday(root) {
 
   if (!total && !events.length && !coming.length) {
     root.appendChild(h('div', { class: 'empty' },
-      h('p', null, 'Nothing planned yet. Tap the orange + to add your first thing.')));
+      h('p', null, 'Nothing planned yet. Tap the orange + to add your first thing. Your week is on the Calendar tab at the bottom.')));
     return;
   }
 
@@ -193,7 +193,7 @@ function renderWeek(root) {
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Previous week', onclick: function () { go(-1); } }, icon('left')),
     h('div', { class: 'week-title' },
       h('h2', null, 'Week of ' + Dates.short(start)),
-      h('p', null, parts.length ? parts.join(', ') : 'Nothing planned this week')),
+      h('p', null, parts.length ? parts.join(', ') : 'This is your week calendar. Nothing planned yet.')),
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', onclick: function () { go(1); } }, icon('right'))));
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
@@ -221,7 +221,7 @@ function renderWeek(root) {
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, sel); })));
   if (tasks.length) root.appendChild(section('Homework due', '', tasks.map(function (t) { return taskRow(t, today); })));
   if (!events.length && !tasks.length) {
-    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day. Tap the orange + to add something.')));
+    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
 }
 
