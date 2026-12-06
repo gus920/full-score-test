@@ -1,0 +1,25 @@
+# Response headers for Netlify and Cloudflare Pages (same syntax on both).
+# GitHub Pages cannot send these. See COMPLIANCE_NOTES.md.
+# If the app is hosted in a sub folder, change the paths below to match, for example /planner/*.
+# This file is a host setting. It is not an app file, so it is NOT in the sw.js precache list.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/guides/*
+  Cache-Control: no-cache

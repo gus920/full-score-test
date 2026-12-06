@@ -1,0 +1,651 @@
+{
+  "format": "full-score-guide-1",
+  "id": "chem-gas-laws",
+  "subject": "Chemistry",
+  "title": "Gas laws",
+  "level": "High school chemistry",
+  "status": "sample",
+  "note": "Written with Claude. Coach Gus checks it before students use it.",
+  "updated": "2026-12-06",
+  "versions": {
+    "plain": {
+      "intro": "A bike tire, a balloon, and a syringe all hold gas. Gas follows a few simple rules. Learn the four relationships below and you can handle most gas problems on the exam.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and moving fast in every direction. They hit the walls of their container again and again. All those hits together are pressure.",
+            "More hits, or harder hits, mean more pressure. Keep that picture in your head. Every law below comes from it."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "In gas problems, temperature must be in Kelvin. Celsius can be zero, and that breaks the math. Kelvin starts at absolute zero, where particles have the least motion. To convert, add 273 to the Celsius number.",
+            "Also keep units the same on both sides. If one volume is in liters, the other must be in liters too. Same for pressure."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Temperature and amount of gas stay fixed. Squeeze a gas into less space and the pressure goes up. They move in opposite directions. Push the plunger on a sealed syringe and you feel the air push back.",
+            "Why: the same particles in a smaller space hit the walls more often. Double the pressure and the volume is cut in half. (This is Boyle's law, but the name is not required.)"
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Pressure and amount of gas stay fixed. Heat a gas and it expands. Volume and Kelvin temperature move in the same direction. A balloon in a hot car grows. Cool it down and it shrinks.",
+            "Double the Kelvin temperature and the volume doubles. Doubling the Celsius number does not do that, which is why Kelvin matters. (This is Charles's law.)"
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "Volume and amount of gas stay fixed, like a sealed rigid can. Heat the gas and the pressure rises. Pressure and Kelvin temperature move in the same direction. A car tire reads higher pressure after a long drive.",
+            "Warm particles move faster, so they hit the walls more often and harder. Never heat a sealed can. The pressure can burst it. (This is Gay Lussac's law.)"
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "The combined gas law lets pressure, volume, and temperature all change at once. Use it when a problem changes more than two things.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "Convert 25 °C to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A syringe holds 6.0 L of gas at 1.0 atm. You push the plunger until the pressure is 3.0 atm. The temperature does not change. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A balloon holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed rigid can holds gas at 2.0 atm and 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "basketball": {
+      "intro": "Your basketball is full of air particles zipping around. Every hit on the inside of the ball is pressure. That is why a pumped ball bounces and a flat ball does not.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Air particles are far apart and move fast. They smack the inside wall of the ball over and over. All those hits add up to pressure.",
+            "Picture players sprinting around a gym, hitting the walls. Where it stops working: players get tired and particles do not."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Switch to Kelvin before you do any math. K = °C + 273. Kelvin zero is absolute zero, where particles have the least motion. A score of zero on a stat sheet can still mean something happened. Zero Kelvin means almost nothing is moving.",
+            "Compare apples to apples, like stats from the same season. If one volume is in liters, the other is in liters. Same for pressure."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Think of the crowded paint. Same players, less space, more bumping into each other and the walls. Less volume means more pressure. Temperature and amount of gas must stay fixed.",
+            "Double the pressure and the volume is cut in half. Where it stops working: players try to avoid each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Warm the gym and the air particles move faster. If the ball can stretch, it grows. At fixed pressure and amount, hotter gas takes more space. Volume and Kelvin temperature move the same way.",
+            "Think of a fast break. Players run faster and spread across the whole court. Where it stops working: players choose to spread out, and particles just move faster."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "A ball left in a cold car goes soft. The ball is about the same size, so volume is fixed. Cold air particles move slower, hit the inside less often and less hard, and pressure drops.",
+            "Bring it into a warm gym and the pressure climbs back. Always use Kelvin. Where it stops working: a ball also leaks air slowly over weeks. That is a separate problem."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "When pressure, volume, and temperature all change, use the combined law. Think of a team changing the lineup, the court, and the pace at the same time.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "Your gym is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You squeeze it to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A flexible bladder holds 4.0 L of air at 27 °C, a warm gym. In science class you heat it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed stiff tank of air is 2.0 atm at 27 °C. In a lab it is heated to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "hockey": {
+      "intro": "The rink is cold and pucks smash into the boards all night. Gas particles act a bit like that. They fly around and hit the walls nonstop, and that is pressure.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. Picture pucks flying around the rink and bouncing off the boards. Each hit pushes on the boards a tiny bit. All the hits together are pressure.",
+            "Where it stops working: a real puck slows down on the ice, and gas particles keep their speed until they hit something."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Use Kelvin for every gas problem. K = °C + 273. Rink air might be 10 °C, which is 283 K. The lobby might be 25 °C, which is 298 K.",
+            "Keep units the same on both sides, like keeping the score in the same period. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Think of a crowded crease. Same skaters, smaller space, more bumps against the boards. Less volume means more pressure. Temperature and amount of gas stay fixed.",
+            "Double the pressure and the volume is cut in half. Where it stops working: skaters steer around each other, and particles do not."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Carry a flexible sealed bag of cold rink air out to a warm lobby. The air warms, the particles move faster, and the bag puffs up. At fixed pressure and amount, hotter gas takes more space.",
+            "Volume and Kelvin temperature move the same way. Where it stops working: a bag can only stretch so far."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "Picture a sealed stiff tank of air. The tank cannot grow, so volume is fixed. Warm it up and the particles move faster. They hit the walls more often and harder, so pressure rises. That is why a tank should never sit in a hot car.",
+            "Pressure and Kelvin temperature move in the same direction. Do not heat a sealed tank. It can burst."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "When pressure, volume, and temperature all change, use the combined law. A zamboni pass changes the ice temperature and the air changes with it.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "The rink lobby is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You press it down to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A flexible bag holds 4.0 L of air at 27 °C. In science class you heat it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed stiff tank of air is 2.0 atm at 27 °C. In a lab it is heated to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "track": {
+      "intro": "Picture a crowd of runners loose on the infield. They sprint in all directions and hit the fence. Gas particles do that, and the hits on the walls are pressure.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. Like runners on a big field, they have lots of room. They hit the walls again and again, and those hits are pressure.",
+            "Where it stops working: runners get tired and slow down. Gas particles do not tire out."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Always switch to Kelvin. K = °C + 273. Kelvin zero is absolute zero, where particles have the least motion. A cold morning meet at 7 °C is 280 K.",
+            "Keep units the same on both sides, like timing every runner in seconds. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Take the same runners and shrink the lane area. More bumping into the rail. Less volume means more pressure. Temperature and amount of gas stay fixed.",
+            "Double the pressure and the volume is cut in half. Where it stops working: runners dodge each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "A good warmup makes you move faster and cover more ground. Hotter gas does the same. At fixed pressure and amount, volume grows when Kelvin temperature goes up.",
+            "Where it stops working: you choose to run faster. Particles speed up only because they get more heat."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "Heat a sealed rigid can of gas and the particles hit the walls more often and harder. Volume cannot change, so pressure rises. Pressure and Kelvin temperature move in the same direction.",
+            "Think of faster runners slamming the rail. Where it stops working: the rail is one fixed track, and a gas pushes on every wall at once."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "When pressure, volume, and temperature all change at once, use the combined law. Think of a relay where the pace, the lane, and the weather all change on every leg.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "Race day is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You squeeze it to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A flexible bag holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed rigid can of gas is 2.0 atm at 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "volleyball": {
+      "intro": "Every serve starts with a ball full of air. The air particles hit the inside of the ball nonstop, and that pushing is pressure. Learn how it changes and you can predict how the ball feels.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. Inside a volleyball, they hit the wall of the ball over and over. All those hits add up to pressure.",
+            "Think of the ball as a room full of bouncing players. Where it stops working: players get tired and particles do not."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Switch to Kelvin before you do any math. K = °C + 273. A gym at 20 °C is 293 K. A hot beach at 35 °C is 308 K.",
+            "Keep units the same on both sides, like counting points for both teams the same way. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Think about spacing on the court. Same players, half the court, more bumping and more hits on the sidelines. Less volume means more pressure. Temperature and amount of gas stay fixed.",
+            "Double the pressure and the volume is cut in half. Where it stops working: players avoid each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Take a flexible ball of air from a cold gym to a hot beach. The particles speed up and the ball grows a little. At fixed pressure and amount, hotter gas takes more space.",
+            "Volume and Kelvin temperature move the same way. Where it stops working: a real ball is stiff, so it barely grows. A balloon shows this better."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "A stiff ball on a hot beach feels harder than the same ball in a cold gym. The ball stays about the same size, so volume is fixed. Faster particles hit the inside more often and harder.",
+            "Pressure and Kelvin temperature move in the same direction. Where it stops working: sun can also soften the ball cover, so the feel is not only pressure."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "When pressure, volume, and temperature all change, use the combined law. Think of changing the court, the lineup, and the weather in one match.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "The gym is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You press it to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A flexible balloon holds 4.0 L of air at 27 °C. In science class you heat it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed stiff tank of air is 2.0 atm at 27 °C. In a lab it is heated to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "soccer": {
+      "intro": "A soccer ball is full of air particles zipping around inside. Every hit on the inside wall is pressure. That is why a pumped ball pops off your foot and a flat one just sits there.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Air particles are far apart and move fast. They smack the inside of the ball over and over. All those hits add up to pressure.",
+            "Picture a field full of players running in every direction. Where it stops working: players dodge each other and get tired. Particles just bounce and never get tired."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Switch to Kelvin before you do any math. K = °C + 273. A cool morning practice at 7 °C is 280 K. Kelvin zero is absolute zero, where particles have the least motion.",
+            "Keep units the same on both sides, like measuring every pass in meters. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Temperature and amount of gas stay fixed. Picture a crowded penalty box. Same players, less space, more bumping into each other and the lines. Less volume means more pressure.",
+            "Double the pressure and the volume is cut in half. Where it stops working: players dodge each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Pressure and amount of gas stay fixed. Warm a flexible bag of air and the particles speed up, so the gas takes more space. Volume and Kelvin temperature move the same way. Cool it and it shrinks.",
+            "Think of a team spreading across the whole field when the pace picks up. Where it stops working: a real soccer ball is stiff, so it barely grows. Players choose to spread out. Particles just move faster."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "Volume and amount of gas stay fixed. A soccer ball stays about the same size, so it fits this one. On a cold morning the air inside cools, the particles slow down, and they hit the inside less often and less hard. The ball feels softer. Bring it into a warm gym and the pressure climbs back.",
+            "Pressure and Kelvin temperature move in the same direction. Where it stops working: a real ball also leaks air slowly over weeks. That is a separate problem from the gas law."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "The combined gas law lets pressure, volume, and temperature all change at once. Think of a match where the spacing, the size of the field, and the pace all change together.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "Your team warms up in a gym that is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A ball pump holds 6.0 L of air at 1.0 atm. You press it down to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "In science class, a flexible bag holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "In a lab, a sealed rigid tank of air is 2.0 atm at 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "golf": {
+      "intro": "Your golf bag holds a few gas problems. A sealed bottle, a flexible bag of air, even the air around the tee. Gas pushes on every surface it touches, and that push is pressure.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. They hit the walls of their container again and again. All those hits together are pressure.",
+            "Think of a few runners on a wide open fairway with lots of room. Where it stops working: a golf ball is mostly solid, so it is not a good picture of gas inside. A sealed bottle is."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Use Kelvin for every gas problem. K = °C + 273. A cool morning round at 10 °C is 283 K. Kelvin zero is absolute zero, where particles have the least motion.",
+            "Keep units the same on both sides, like keeping every distance in yards. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Temperature and amount of gas stay fixed. Picture a crowded tee box. Same golfers, less space, more bumping. Less volume means more pressure. Squeeze a sealed flexible bag of air and you feel it push back.",
+            "Double the pressure and the volume is cut in half. Where it stops working: golfers wait their turn and avoid each other. Particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Pressure and amount of gas stay fixed. Warm a flexible bag of air and the particles speed up, so the bag puffs out. Hotter gas takes more space. Volume and Kelvin temperature move the same way.",
+            "Think of warming up on the range. You swing faster as you loosen up. Where it stops working: you choose to speed up. Particles speed up only because of heat."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "Volume and amount of gas stay fixed, like a sealed rigid can in your bag. Warm the gas and the particles hit the walls more often and harder, so pressure rises. Pressure and Kelvin temperature move in the same direction.",
+            "Never heat a sealed can. The pressure can burst it. Where it stops working: gas pushes on every wall at once, while a club hits one spot."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "The combined gas law lets pressure, volume, and temperature all change at once. Think of a round where the course, the weather, and your pace all change on the same hole.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "The golf course clubhouse is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You press it down to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "In science class, a flexible bag holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "In a lab, a sealed rigid can of gas is 2.0 atm at 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "tennis": {
+      "intro": "A new can of tennis balls hisses when you open it. The balls inside hold pressurized gas pushing out on the rubber. That push is pressure, and the gas laws explain it.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. Inside a tennis ball, they hit the rubber wall again and again. All those hits are pressure.",
+            "Picture a court full of players running everywhere. Where it stops working: players get tired and dodge each other. Particles do neither."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Switch to Kelvin before you do any math. K = °C + 273. A cool morning on the court at 10 °C is 283 K. An indoor court at 20 °C is 293 K.",
+            "Keep units the same on both sides, like scoring every game the same way. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Temperature and amount of gas stay fixed. Picture a crowded baseline. Same players, less space, more bumping into each other and the lines. Less volume means more pressure.",
+            "Double the pressure and the volume is cut in half. Where it stops working: players avoid each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "Pressure and amount of gas stay fixed. Warm a flexible bag of air and the particles speed up, so the gas takes more space. Volume and Kelvin temperature move the same way.",
+            "Think of players spreading out when a rally speeds up. Where it stops working: a real tennis ball is firm, so it barely grows. Players choose to spread out. Particles just move faster."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "A tennis ball stays about the same size, and so does a sealed can of balls. Volume is fixed. On a cold morning the air inside cools and the particles hit the inside less often and less hard. The ball feels flatter. Bring it into a warm room and the pressure climbs back.",
+            "Pressure and Kelvin temperature move in the same direction. Where it stops working: a real tennis ball also loses pressure slowly through the rubber over weeks. That is a separate leak problem, not the gas law."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "The combined gas law lets pressure, volume, and temperature all change at once. Think of a match where the court, the weather, and the pace all change together.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "Your indoor court is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You press it down to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "In science class, a flexible bag holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "In a lab, a sealed rigid can of gas is 2.0 atm at 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    },
+    "music": {
+      "intro": "Brass and woodwind players push air through an instrument all day. That air is a gas, and it follows the same rules. Learn them and you will see why a hot band room feels different.",
+      "sections": [
+        {
+          "heading": "Why gases act this way",
+          "body": [
+            "Gas particles are far apart and move fast. They hit the walls of the container again and again. All those hits are pressure.",
+            "Think of a band marching nonstop in a big gym. Where it stops working: musicians follow the beat, and gas particles move at random."
+          ],
+          "key": "Gas particles are far apart and move fast. Hits on the walls make pressure."
+        },
+        {
+          "heading": "Kelvin first",
+          "body": [
+            "Always switch to Kelvin. K = °C + 273. Kelvin zero is absolute zero, where particles have the least motion. A band room at 20 °C is 293 K.",
+            "Keep units the same on both sides, like counting every measure in the same time signature. Liters with liters. Atm with atm."
+          ],
+          "key": "K = °C + 273. Same units on both sides."
+        },
+        {
+          "heading": "Pressure and volume",
+          "body": [
+            "Think of a band room getting crowded. Same people, smaller room, more bumping into the walls. Less volume means more pressure. Temperature and amount of gas stay fixed.",
+            "Double the pressure and the volume is cut in half. Where it stops working: musicians avoid each other, and particles just bounce."
+          ],
+          "key": "P1V1 = P2V2 (temperature and amount fixed)"
+        },
+        {
+          "heading": "Volume and temperature",
+          "body": [
+            "When the room heats up, the air particles speed up, like a tempo going up. At fixed pressure and amount, hotter gas takes more space. Volume and Kelvin temperature move the same way.",
+            "Where it stops working: tempo is a choice and particle speed is not. Heat causes the speed up."
+          ],
+          "key": "V1/T1 = V2/T2 (pressure and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "Pressure and temperature",
+          "body": [
+            "A drum head feels pressure from the air inside a sealed drum. Heat the air and the pressure rises, like a tighter head. Pressure and Kelvin temperature move in the same direction.",
+            "Where it stops working: a real drum head is tightened by lugs, and gas pushes on every wall at once. Use this only to picture pushing on a surface."
+          ],
+          "key": "P1/T1 = P2/T2 (volume and amount fixed, Kelvin only)"
+        },
+        {
+          "heading": "All together",
+          "body": [
+            "When pressure, volume, and temperature all change, use the combined law. Think of changing the tempo, the room, and the number of players all at once.",
+            "Which one do I use? Constant temperature: P1V1 = P2V2. Constant pressure: V1/T1 = V2/T2. Constant volume: P1/T1 = P2/T2. Nothing constant: the combined law. Convert to Kelvin first, every time."
+          ],
+          "key": "P1V1/T1 = P2V2/T2 (Kelvin only, same units on both sides)"
+        }
+      ],
+      "tryIt": [
+        {
+          "q": "The band room is 25 °C. Convert that to Kelvin.",
+          "a": "298 K. Add 273 to 25. No rounding needed."
+        },
+        {
+          "q": "A pump holds 6.0 L of air at 1.0 atm. You press it to 3.0 atm at the same temperature. What is the new volume?",
+          "a": "2.0 L. P1V1 = P2V2, so V2 = (1.0 × 6.0) / 3.0 = 2.0 L. The pressure tripled, so the volume dropped to one third. No rounding needed."
+        },
+        {
+          "q": "A flexible bag holds 4.0 L of air at 27 °C. You warm it to 87 °C at the same pressure. What is the new volume?",
+          "a": "4.8 L. T1 = 27 + 273 = 300 K and T2 = 87 + 273 = 360 K. V2 = 4.0 × 360 / 300 = 4.8 L. No rounding needed."
+        },
+        {
+          "q": "A sealed rigid tank of air is 2.0 atm at 27 °C. You heat it to 177 °C. What is the new pressure?",
+          "a": "3.0 atm. T1 = 27 + 273 = 300 K and T2 = 177 + 273 = 450 K. P2 = 2.0 × 450 / 300 = 3.0 atm. No rounding needed."
+        }
+      ]
+    }
+  }
+}
