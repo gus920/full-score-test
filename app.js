@@ -82,6 +82,7 @@ function renderWelcome(root) {
     h('img', { class: 'welcome-mascot', src: './assets/mascot-512.png', alt: 'The GUS Experience mascot' }),
     h('h2', null, 'Welcome to ' + APP_SHORT_NAME + '.'),
     h('p', { class: 'tagline' }, APP_TAGLINE),
+    h('p', { class: 'credit-line' }, APP_CREDIT),
     h('ul', { class: 'welcome-list' },
       h('li', null, 'Put homework, practices, games and rehearsals in one place.'),
       h('li', null, 'Guess how long things take, then clock it with Time Detective.'),
@@ -103,6 +104,8 @@ function renderWelcome(root) {
 }
 
 function buildChrome() {
+  const foot = document.querySelector('.app-footer');
+  if (foot) foot.textContent = APP_CREDIT;
   const bar = document.getElementById('tabbar');
   TABS.forEach(function (t) {
     if (t.id === 'add') {

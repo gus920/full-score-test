@@ -568,6 +568,7 @@ function openSettings() {
         h('p', { class: 'sheet-text' }, 'No account. No ads. No tracking. Your plans stay on this phone. If you erase the browser data or this app, they are gone, so back up sometimes.'),
         h('p', { class: 'sheet-text' }, APP_NAME + ' is an educational tool only. It is not therapy, medical care, diagnosis, training or nutrition advice.'),
         h('p', { class: 'sheet-text muted' }, 'The GUS Experience, an educational brand of What-A-Rush Media LLC. Version ' + APP_VERSION + '.'),
+        h('p', { class: 'credit-line' }, APP_CREDIT),
         h('p', { class: 'sheet-text' }, officialLink('More from Coach Gus: gusexperience.org'))));
     }
   });

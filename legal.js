@@ -122,6 +122,7 @@ const LEGAL_PAGES = {
       ] },
       { h: 'Version', p: [ null ] },
       { h: 'Credits', p: [
+        APP_CREDIT,
         'Made by Coach Gus Kennedy and The GUS Experience, an educational brand of What-A-Rush Media LLC. The mascot and the GUS Experience name are brand marks of What-A-Rush Media LLC.',
         'Built with plain HTML, CSS and JavaScript. Nothing loads from other sites.',
         'The photo reader uses Tesseract.js and Tesseract language data, open source under the Apache License 2.0. The license files are in the app folder vendor/ocr.',

@@ -4,4 +4,5 @@
 const APP_NAME = 'Full Score by The GUS Experience';
 const APP_SHORT_NAME = 'Full Score';
 const APP_TAGLINE = 'School, practice, and rehearsal on one page.';
-const APP_VERSION = '1.3.1';
+const APP_CREDIT = 'Designed by GI, Gus Intelligence';
+const APP_VERSION = '1.3.2';
