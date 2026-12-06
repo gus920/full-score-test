@@ -1,0 +1,434 @@
+'use strict';
+/* Photo to schedule. The photo is read on this phone with Tesseract.js (self hosted in ./vendor/ocr).
+   Nothing is uploaded. The reader files load only when a kid taps "Snap a schedule". */
+
+const OCR = (function () {
+  const BASE = './vendor/ocr/';
+  const MAX_TEXT = 5000;
+  const MAX_SUGGESTIONS = 20;
+  const MAX_SIDE = 2000;
+  const BAD = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]/g;
+  let loading = null;
+
+  function abs(path) { return new URL(path, location.href).href; }
+
+  /* Adds the one library script, once. The address is fixed in code. */
+  function loadLibrary() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (loading) return loading;
+    loading = new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = BASE + 'tesseract.min.js';
+      s.async = true;
+      s.onload = function () { window.Tesseract ? resolve(window.Tesseract) : reject(new Error('load')); };
+      s.onerror = function () { loading = null; reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+    return loading;
+  }
+
+  /* Big phone photos are shrunk first. It is faster, and it turns iPhone photos into a plain picture. */
+  function prepare(file) {
+    if (!window.createImageBitmap || !window.HTMLCanvasElement) return Promise.resolve(file);
+    return createImageBitmap(file).then(function (bmp) {
+      const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      if (bmp.close) bmp.close();
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (blob) { resolve(blob || file); }, 'image/png');
+      });
+    }).catch(function () { return file; });
+  }
+
+  /* lang: 'eng', 'spa' or 'eng+spa'. onProgress(0 to 1, words). Resolves the text, cleaned. */
+  const STALL_MS = 45000;
+  function read(file, lang, onProgress) {
+    const langs = lang === 'spa' ? 'spa' : lang === 'eng+spa' ? 'eng+spa' : 'eng';
+    let worker = null;
+    let timer = null;
+    let failStall = null;
+    /* If the reader stops moving (blocked download, phone out of memory), give up cleanly instead of spinning. */
+    const stall = new Promise(function (resolve, reject) { failStall = reject; });
+    stall.catch(function () { /* handled by the race below */ });
+    const poke = function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { failStall(new Error('stalled')); }, STALL_MS);
+    };
+    poke();
+    const progress = function (p, words) { poke(); if (onProgress) onProgress(p, words); };
+    const work = loadLibrary().then(function (T) {
+      progress(0.05, 'Getting the photo reader ready');
+      return T.createWorker(langs, 1, {
+        workerPath: abs(BASE + 'worker.min.js'),
+        corePath: abs(BASE + 'core/'),
+        langPath: abs(BASE + 'lang'),
+        workerBlobURL: false,
+        cacheMethod: 'none',
+        gzip: true,
+        errorHandler: function (e) { failStall(e instanceof Error ? e : new Error('reader')); },
+        logger: function (m) {
+          if (!m || typeof m.progress !== 'number') return;
+          if (m.status === 'recognizing text') progress(0.4 + m.progress * 0.6, 'Reading your photo');
+          else progress(0.05 + m.progress * 0.3, 'Getting the photo reader ready');
+        }
+      });
+    }).then(function (w) {
+      worker = w;
+      return prepare(file);
+    }).then(function (img) {
+      poke();
+      return worker.recognize(img);
+    }).then(function (result) {
+      return cleanText(result && result.data ? result.data.text : '');
+    });
+    const stop = function () {
+      clearTimeout(timer);
+      if (worker) { try { worker.terminate(); } catch (e) { /* already gone */ } }
+      worker = null;
+    };
+    return Promise.race([work, stall]).then(function (text) { stop(); return text; }, function (err) { stop(); throw err; });
+  }
+
+  function cleanText(t) {
+    let s = typeof t === 'string' ? t : '';
+    s = s.replace(BAD, '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ');
+    s = s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n');
+    return s.slice(0, MAX_TEXT);
+  }
+
+  /* ---------- Turning read text into suggested items. Pure functions, easy to test. ---------- */
+
+  const MONTHS = {
+    jan: 1, january: 1, enero: 1, ene: 1, feb: 2, february: 2, febrero: 2, mar: 3, march: 3, marzo: 3,
+    apr: 4, april: 4, abril: 4, abr: 4, may: 5, mayo: 5, jun: 6, june: 6, junio: 6, jul: 7, july: 7, julio: 7,
+    aug: 8, august: 8, agosto: 8, ago: 8, sep: 9, sept: 9, september: 9, septiembre: 9, setiembre: 9,
+    oct: 10, october: 10, octubre: 10, nov: 11, november: 11, noviembre: 11, dec: 12, december: 12, diciembre: 12, dic: 12
+  };
+  const WEEKDAYS = {
+    mon: 0, monday: 0, lunes: 0, tue: 1, tues: 1, tuesday: 1, martes: 1, wed: 2, wednesday: 2, miercoles: 2,
+    thu: 3, thur: 3, thurs: 3, thursday: 3, jueves: 3, fri: 4, friday: 4, viernes: 4,
+    sat: 5, saturday: 5, sabado: 5, sun: 6, sunday: 6, domingo: 6
+  };
+  const KINDS = [
+    { kind: 'homework', words: ['test', 'quiz', 'exam', 'due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'final', 'midterm', 'examen', 'prueba', 'tarea', 'proyecto', 'ensayo escrito'] },
+    { kind: 'game', words: ['game', 'vs', 'match', 'meet', 'tournament', 'scrimmage', 'invitational', 'partido', 'juego', 'torneo'] },
+    { kind: 'practice', words: ['practice', 'rehearsal', 'lesson', 'training', 'workout', 'sectional', 'sectionals', 'practica', 'entrenamiento', 'ensayo'] },
+    { kind: 'other', words: ['concert', 'recital', 'performance', 'show', 'meeting', 'trip', 'concierto', 'reunion'] }
+  ];
+
+  function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+  function kindOf(line) {
+    const words = plain(line).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/);
+    for (let i = 0; i < KINDS.length; i++) {
+      for (let j = 0; j < KINDS[i].words.length; j++) {
+        const w = KINDS[i].words[j];
+        if (w.indexOf(' ') >= 0 ? plain(line).indexOf(w) >= 0 : words.indexOf(w) >= 0) return KINDS[i].kind;
+      }
+    }
+    return '';
+  }
+
+  /* Picks the year that puts the date closest to today, so December lists that run into January work. */
+  function withYear(month, day, today, year) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+    if (year) {
+      const y = year < 100 ? 2000 + year : year;
+      const s = y + '-' + Dates.pad(month) + '-' + Dates.pad(day);
+      return Dates.valid(s) ? s : '';
+    }
+    const ty = Number(today.slice(0, 4));
+    let best = '';
+    [ty - 1, ty, ty + 1].forEach(function (y) {
+      const s = y + '-' + Dates.pad(month) + '-' + Dates.pad(day);
+      if (!Dates.valid(s)) return;
+      const n = Dates.diff(today, s);
+      if (n < -60 || n > 300) return;
+      if (!best || Math.abs(n) < Math.abs(Dates.diff(today, best))) best = s;
+    });
+    return best;
+  }
+
+  /* Returns {date, rest} where rest is the line with the date words taken out. */
+  function findDate(line, today) {
+    /* 12/8, 12/8/26, or 12.8.2026. A lone "4.2" is a worksheet number, not a date. */
+    let m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(line) || /\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b/.exec(line);
+    if (m) {
+      const d = withYear(Number(m[1]), Number(m[2]), today, m[3] ? Number(m[3]) : 0);
+      if (d) return { date: d, rest: line.replace(m[0], ' ') };
+    }
+    const p = plain(line);
+    m = /\b([a-z]{3,10})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s*(\d{4}))?/.exec(p);
+    if (m && MONTHS[m[1]]) {
+      const d = withYear(MONTHS[m[1]], Number(m[2]), today, m[3] ? Number(m[3]) : 0);
+      if (d) return { date: d, rest: cut(line, m.index, m[0].length) };
+    }
+    m = /\b(\d{1,2})\s+(?:de\s+)?([a-z]{3,10})\b/.exec(p);
+    if (m && MONTHS[m[2]]) {
+      const d = withYear(MONTHS[m[2]], Number(m[1]), today, 0);
+      if (d) return { date: d, rest: cut(line, m.index, m[0].length) };
+    }
+    m = /\b(today|tonight|hoy|tomorrow|manana)\b/.exec(p);
+    if (m) return { date: m[1] === 'tomorrow' || m[1] === 'manana' ? Dates.add(today, 1) : today, rest: cut(line, m.index, m[0].length) };
+    const words = p.split(/[^a-z]+/);
+    for (let i = 0; i < words.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(WEEKDAYS, words[i])) {
+        const want = WEEKDAYS[words[i]];
+        const ahead = (want - Dates.weekday(today) + 7) % 7;
+        const re = new RegExp('\\b' + words[i] + '\\b\\.?');
+        const hit = re.exec(p);
+        return { date: Dates.add(today, ahead), rest: hit ? cut(line, hit.index, hit[0].length) : line };
+      }
+    }
+    return { date: '', rest: line };
+  }
+
+  /* Same length after accent folding is not guaranteed, so cut by matching the plain copy. */
+  function cut(line, index, length) {
+    if (plain(line).length === line.length) return line.slice(0, index) + ' ' + line.slice(index + length);
+    return line;
+  }
+
+  function to24(hour, min, suffix) {
+    let h = hour;
+    if (suffix) {
+      const pm = suffix[0] === 'p';
+      if (h === 12) h = pm ? 12 : 0;
+      else if (pm) h += 12;
+    } else if (h >= 1 && h <= 6) {
+      h += 12; /* After school times are written without PM most of the time. */
+    }
+    if (h > 23 || min > 59) return '';
+    return Dates.pad(h) + ':' + Dates.pad(min);
+  }
+
+  function findTimes(line) {
+    const p = line.toLowerCase();
+    const re = /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|to|a|until|\u2013|\u2014)\s*(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/;
+    let m = re.exec(p);
+    if (m && (m[2] || m[5] || m[3] || m[6])) {
+      const suf2 = m[6] ? m[6].replace(/\./g, '') : '';
+      const suf1 = m[3] ? m[3].replace(/\./g, '') : suf2;
+      const start = to24(Number(m[1]), Number(m[2] || 0), suf1);
+      const end = to24(Number(m[4]), Number(m[5] || 0), suf2);
+      if (start) return { start: start, end: end && end > start ? end : '', rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length) };
+    }
+    m = /\b(\d{1,2}):(\d{2})\s*(a\.?m\.?|p\.?m\.?)?|\b(\d{1,2})\s*(a\.?m\.?|p\.?m\.?)/.exec(p);
+    if (m) {
+      const start = m[1] ? to24(Number(m[1]), Number(m[2]), m[3] ? m[3].replace(/\./g, '') : '') : to24(Number(m[4]), 0, m[5].replace(/\./g, ''));
+      if (start) return { start: start, end: '', rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length) };
+    }
+    return { start: '', end: '', rest: line };
+  }
+
+  const WEEKDAY_WORD = /^\s*(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday|lunes|martes|mi[e\u00e9]rcoles|jueves|viernes|s[a\u00e1]bado|domingo)\b\.?,?/i;
+  function tidyTitle(s) {
+    return s
+      .replace(WEEKDAY_WORD, ' ')
+      .replace(/^\s*(?:de\s+)?/, '')
+      .replace(/\b(due|on|at|from|el|a las)\s*$/i, '')
+      .replace(/^[\s:,.\-|*\u2022]+|[\s:,.\-|*\u2022]+$/g, '')
+      .replace(/\s+[\-|:\u2013\u2014]\s+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+      .slice(0, 120);
+  }
+
+  /* text: what the reader saw. today: "YYYY-MM-DD". Returns a short list of suggestions, nothing saved. */
+  function suggest(text, today) {
+    const lines = cleanText(text).split('\n');
+    const out = [];
+    let carryDate = '';
+    for (let i = 0; i < lines.length && out.length < MAX_SUGGESTIONS; i++) {
+      const line = lines[i].slice(0, 200);
+      if (!/[A-Za-z\u00C0-\u024F]{2}/.test(line)) {
+        const only = findDate(line, today);
+        if (only.date) carryDate = only.date;
+        continue;
+      }
+      const d = findDate(line, today);
+      const t = findTimes(d.rest);
+      const kind = kindOf(line);
+      const title = tidyTitle(t.rest);
+      const hasLetters = /[A-Za-z\u00C0-\u024F]{3}/.test(title);
+      if (d.date && !hasLetters) { carryDate = d.date; continue; }
+      /* "Week of Dec 7" or "Semana del 7" is a heading, not an item. */
+      if (/\b(week of|semana)\b/i.test(line)) { if (d.date) carryDate = d.date; continue; }
+      if (!hasLetters) continue;
+      if (!d.date && !t.start && !kind) continue;
+      if (!d.date && !carryDate && !kind && !t.start) continue;
+      const date = d.date || carryDate;
+      if (d.date) carryDate = d.date;
+      out.push({
+        kind: kind || (t.start ? 'other' : 'homework'),
+        title: title,
+        date: date,
+        start: t.start,
+        end: t.end,
+        include: !!date
+      });
+    }
+    return out;
+  }
+
+  return { read: read, suggest: suggest, cleanText: cleanText, loadLibrary: loadLibrary, MAX_TEXT: MAX_TEXT };
+})();
+
+/* ---------- Screens: pick a photo, wait, confirm and edit, then save ---------- */
+
+const OCR_KIND_NAMES = [['homework', 'Homework or test'], ['practice', 'Practice or rehearsal'], ['game', 'Game or meet'], ['other', 'Other']];
+
+function openScanSheet() {
+  const s = { lang: 'eng' };
+  openSheet({
+    title: 'Snap a schedule',
+    build: function (body, api) {
+      const picker = h('input', { type: 'file', accept: 'image/*', class: 'hidden-input', tabindex: '-1', 'aria-hidden': 'true' });
+      const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden-input', tabindex: '-1', 'aria-hidden': 'true' });
+      const status = h('p', { class: 'sheet-text', role: 'status', 'aria-live': 'polite' });
+      const meter = h('div', { class: 'meter', hidden: true }, h('div', { class: 'meter-fill' }));
+      const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
+      let busy = false;
+
+      function onFile(input) {
+        const file = input.files && input.files[0];
+        input.value = '';
+        err.hidden = true;
+        if (!file || busy) return;
+        if (!/^image\//.test(file.type || 'image/')) { showError('That is not a photo. Pick a picture of your schedule.'); return; }
+        if (file.size > 25 * 1024 * 1024) { showError('That photo is too big. Try a smaller one or a screenshot.'); return; }
+        busy = true;
+        meter.hidden = false;
+        setProgress(0.02, 'Getting the photo reader ready');
+        OCR.read(file, s.lang, setProgress).then(function (text) {
+          busy = false;
+          api.close();
+          openConfirmSheet(text);
+        }).catch(function () {
+          busy = false;
+          meter.hidden = true;
+          status.textContent = '';
+          showError(navigator.onLine === false
+            ? 'The photo reader needs internet the first time so it can download. After that it works with no internet. Try again when you are online.'
+            : 'I could not read that photo. Try again with more light, or type it in yourself.');
+        });
+      }
+      function setProgress(p, words) {
+        status.textContent = words + ' ' + Math.round(p * 100) + '%';
+        meter.firstChild.className = 'meter-fill w' + Math.min(10, Math.round(p * 10));
+      }
+      function showError(text) { err.textContent = text; err.hidden = false; }
+      picker.addEventListener('change', function () { onFile(picker); });
+      camera.addEventListener('change', function () { onFile(camera); });
+
+      body.appendChild(h('p', { class: 'sheet-text' }, 'Take a picture of a schedule, a syllabus, or the board. Full Score reads the words right here on your phone and suggests items. You check them before anything is saved.'));
+      body.appendChild(h('p', { class: 'privacy-line' }, 'Your photo never leaves this phone.'));
+      body.appendChild(chipGroup('Words in the photo', [['eng', 'English'], ['spa', 'Español'], ['eng+spa', 'Both']].map(function (l) {
+        const b = chip(l[1], s.lang === l[0], function () {
+          s.lang = l[0];
+          body.querySelectorAll('[data-k^="lang-"]').forEach(function (x) {
+            const on = x.getAttribute('data-k') === 'lang-' + s.lang;
+            x.classList.toggle('on', on);
+            x.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        }, 'lang-' + l[0]);
+        if (l[0] === 'spa') b.setAttribute('lang', 'es');
+        return b;
+      })));
+      body.appendChild(h('div', { class: 'btn-row' },
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { if (!busy) camera.click(); } }, icon('camera', 22), 'Take a photo'),
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { if (!busy) picker.click(); } }, 'Pick a photo'),
+        picker, camera));
+      body.appendChild(meter);
+      body.appendChild(status);
+      body.appendChild(err);
+      body.appendChild(h('p', { class: 'small-note' }, 'The first time, your phone downloads the photo reader (about 7 MB). After that it works with no internet.'));
+    }
+  });
+}
+
+/* Nothing is saved until the kid taps Save. Every field can be changed or turned off. */
+function openConfirmSheet(text, today) {
+  const day = today || Dates.today();
+  const items = OCR.suggest(text, day);
+  openSheet({
+    title: 'Check what I found',
+    page: true,
+    docTitle: 'Check what I found | ' + APP_NAME,
+    build: function (body, api) {
+      const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
+
+      if (!text || text.length < 6) {
+        body.appendChild(h('p', { class: 'sheet-text' }, 'I could not read much from that photo. Try again with more light. Hold the phone flat and fill the screen with the words.'));
+      } else if (!items.length) {
+        body.appendChild(h('p', { class: 'sheet-text' }, 'I read the photo, but I did not find any dates or times. You can add things yourself, or try another photo.'));
+      } else {
+        body.appendChild(h('p', { class: 'sheet-text' }, 'Here is what I think I saw. Fix anything that is wrong. Turn off anything you do not want. Nothing is saved until you tap Save.'));
+      }
+
+      const list = h('div', { class: 'ocr-list' });
+      items.forEach(function (it, i) {
+        const card = h('section', { class: 'card ocr-item', 'aria-label': 'Item ' + (i + 1) });
+        function drawCard() {
+          clear(card);
+          const kindSel = h('select', { class: 'input', onchange: function (e) { it.kind = e.target.value; drawCard(); card.querySelector('select').focus(); } },
+            OCR_KIND_NAMES.map(function (k) { return h('option', { value: k[0], selected: it.kind === k[0] }, k[1]); }));
+          card.appendChild(h('label', { class: 'switch-line' },
+            h('input', { type: 'checkbox', class: 'box', checked: it.include, onchange: function (e) { it.include = e.target.checked; card.classList.toggle('off', !it.include); } }),
+            h('span', null, 'Add item ' + (i + 1))));
+          card.appendChild(field('What is it?', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.title, value: it.title, autocomplete: 'off', oninput: function (e) { it.title = e.target.value; } })));
+          card.appendChild(field('Type', kindSel));
+          card.appendChild(h('div', { class: 'two-col' },
+            field(it.kind === 'homework' ? 'Due' : 'Day', h('input', { class: 'input', type: 'date', min: '2000-01-01', max: '2100-12-31', value: it.date, onchange: function (e) { it.date = e.target.value; } })),
+            it.kind === 'homework' ? null : field('Starts', h('input', { class: 'input', type: 'time', value: it.start, onchange: function (e) { it.start = e.target.value; } }))));
+          card.classList.toggle('off', !it.include);
+        }
+        drawCard();
+        list.appendChild(card);
+      });
+      body.appendChild(list);
+
+      if (text) {
+        body.appendChild(h('details', { class: 'ocr-raw' },
+          h('summary', null, 'Show the words I read'),
+          h('p', { class: 'sheet-text notes' }, text)));
+      }
+      body.appendChild(err);
+
+      const saveIt = function () {
+        const chosen = items.filter(function (it) { return it.include; });
+        for (let i = 0; i < chosen.length; i++) {
+          const it = chosen[i];
+          if (!it.title.trim()) { err.textContent = 'Item ' + (items.indexOf(it) + 1) + ' needs a name.'; err.hidden = false; return; }
+          if (!Dates.valid(it.date)) { err.textContent = 'Item ' + (items.indexOf(it) + 1) + ' needs a day.'; err.hidden = false; return; }
+        }
+        let saved = 0;
+        chosen.forEach(function (it) {
+          const ok = it.kind === 'homework'
+            ? Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: '', done: false, doneOn: '' })
+            : Store.saveEvent({
+              id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
+              start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
+            });
+          if (ok) saved += 1;
+        });
+        api.close();
+        App.refresh();
+        toast(saved ? 'Added ' + plural(saved, 'item') + ' to Full Score.' : 'Nothing was added.');
+      };
+
+      body.appendChild(h('div', { class: 'btn-row' },
+        items.length ? h('button', { class: 'btn btn-primary', type: 'button', onclick: saveIt }, 'Save the ones I picked') : null,
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { api.close(); openScanSheet(); } }, icon('camera', 22), 'Try another photo'),
+        h('button', { class: 'btn btn-quiet', type: 'button', onclick: function () { api.close(); openAddSheet(); } }, 'Type it in instead'),
+        text && SportPrompt.allowed() ? h('button', {
+          class: 'btn btn-secondary', type: 'button',
+          onclick: function () { api.close(); openSportPrompt(text); }
+        }, icon('spark', 22), 'Make it my sport') : null));
+    }
+  });
+}

@@ -1,0 +1,256 @@
+'use strict';
+/* One tap calendar reminders. Builds a standard .ics file (RFC 5545) on this phone, with an alert (VALARM).
+   Nothing is sent anywhere. The optional Google Calendar link only opens if the kid taps it. */
+
+const Cal = (function () {
+  const DAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+  /* Alerts for things with a time (practice, game, rehearsal). Minutes before the start. */
+  const TIMED_ALERTS = [
+    { id: 'm0', label: 'When it starts', min: 0 },
+    { id: 'm15', label: '15 min before', min: 15 },
+    { id: 'm30', label: '30 min before', min: 30 },
+    { id: 'm60', label: '1 hour before', min: 60 },
+    { id: 'm120', label: '2 hours before', min: 120 },
+    { id: 'night', label: '6 PM the night before', night: true },
+    { id: 'none', label: 'No alert', none: true }
+  ];
+  /* Alerts for all day things (homework due, tests). Minutes from midnight at the start of the day. */
+  const DAY_ALERTS = [
+    { id: 'night', label: '6 PM the night before', offset: -360 },
+    { id: 'two', label: '6 PM two nights before', offset: -1800 },
+    { id: 'morning', label: '7 AM that morning', offset: 420 },
+    { id: 'none', label: 'No alert', none: true }
+  ];
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function compactDate(ymd) { return ymd.replace(/-/g, ''); }
+  function compactTime(t) { return t.replace(':', '') + '00'; }
+  function minutesOf(t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); }
+  function timeOf(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
+
+  function stampUtc(d) {
+    return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
+      pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+  }
+
+  /* TEXT values: no control characters, and the four special characters escaped. */
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]/g, '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\n/g, '\\n');
+  }
+
+  /* Lines longer than 75 bytes are folded (CRLF plus one space), never inside a character. */
+  function fold(line) {
+    const enc = new TextEncoder();
+    if (enc.encode(line).length <= 75) return line;
+    const out = [];
+    let cur = '';
+    let curBytes = 0;
+    let limit = 75;
+    Array.from(line).forEach(function (ch) {
+      const b = enc.encode(ch).length;
+      if (curBytes + b > limit) {
+        out.push(cur);
+        cur = '';
+        curBytes = 0;
+        limit = 74;
+      }
+      cur += ch;
+      curBytes += b;
+    });
+    out.push(cur);
+    return out.join('\r\n ');
+  }
+
+  function durationMinutes(min) {
+    if (min === 0) return 'PT0M';
+    return (min < 0 ? '-' : '') + 'PT' + Math.abs(min) + 'M';
+  }
+
+  /* First day on or after start that is one of the repeat days. */
+  function firstRepeatDay(start, days) {
+    for (let i = 0; i < 7; i++) {
+      const d = Dates.add(start, i);
+      if (days.indexOf(Dates.weekday(d)) >= 0) return d;
+    }
+    return start;
+  }
+
+  /* Turns a saved item into a plain description of one calendar entry.
+     item: {kind: 'task', task} or {kind: 'event', event, day, every} */
+  function entryFor(item) {
+    if (item.kind === 'task') {
+      const t = item.task;
+      return {
+        uid: 'task-' + t.id + '@full-score',
+        title: 'Due: ' + t.title,
+        date: t.due,
+        allDay: true,
+        details: (t.subject ? t.subject + '. ' : '') + 'From Full Score.',
+        location: '',
+        rrule: '',
+        exdates: []
+      };
+    }
+    const e = item.event;
+    const every = item.every === true && e.repeat;
+    const date = every ? firstRepeatDay(e.date, e.days) : item.day;
+    const extra = [];
+    if (e.sport) extra.push(e.sport);
+    if (e.type === 'game') extra.push(e.home === 'home' ? 'Home' : 'Away');
+    const entry = {
+      uid: 'event-' + e.id + (every ? '' : '-' + compactDate(date)) + '@full-score',
+      title: e.title,
+      date: date,
+      allDay: !e.start,
+      start: e.start,
+      end: e.end || (e.start ? timeOf(Math.min(minutesOf(e.start) + 60, 23 * 60 + 59)) : ''),
+      details: (extra.length ? extra.join(', ') + '. ' : '') + 'From Full Score.',
+      location: e.location || '',
+      rrule: every ? 'FREQ=WEEKLY;BYDAY=' + e.days.slice().sort().map(function (d) { return DAY_CODES[d]; }).join(',') : '',
+      exdates: every ? e.skips.filter(function (d) { return d >= date && e.days.indexOf(Dates.weekday(d)) >= 0; }).sort() : []
+    };
+    return entry;
+  }
+
+  function alertsFor(entry) { return entry.allDay ? DAY_ALERTS : TIMED_ALERTS; }
+
+  /* The trigger is always relative to the start, so it works the same on every repeat. */
+  function triggerFor(entry, alertId) {
+    const list = alertsFor(entry);
+    const a = list.filter(function (x) { return x.id === alertId; })[0] || list[entry.allDay ? 0 : 2];
+    if (a.none) return null;
+    if (entry.allDay) return { value: durationMinutes(a.offset), label: a.label };
+    if (a.night) return { value: durationMinutes(-(minutesOf(entry.start) + 360)), label: a.label };
+    return { value: durationMinutes(-a.min), label: a.label };
+  }
+
+  function build(item, alertId, now) {
+    const entry = entryFor(item);
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//The GUS Experience//Full Score ' + APP_VERSION + '//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      'UID:' + entry.uid,
+      'DTSTAMP:' + stampUtc(now || new Date())
+    ];
+    if (entry.allDay) {
+      lines.push('DTSTART;VALUE=DATE:' + compactDate(entry.date));
+      lines.push('DTEND;VALUE=DATE:' + compactDate(Dates.add(entry.date, 1)));
+    } else {
+      /* Floating local time: the phone shows it at this clock time in its own time zone. */
+      lines.push('DTSTART:' + compactDate(entry.date) + 'T' + compactTime(entry.start));
+      lines.push('DTEND:' + compactDate(entry.date) + 'T' + compactTime(entry.end));
+    }
+    if (entry.rrule) lines.push('RRULE:' + entry.rrule);
+    entry.exdates.forEach(function (d) {
+      lines.push(entry.allDay ? 'EXDATE;VALUE=DATE:' + compactDate(d) : 'EXDATE:' + compactDate(d) + 'T' + compactTime(entry.start));
+    });
+    lines.push('SUMMARY:' + esc(entry.title));
+    lines.push('DESCRIPTION:' + esc(entry.details));
+    if (entry.location) lines.push('LOCATION:' + esc(entry.location));
+    lines.push('TRANSP:' + (entry.allDay ? 'TRANSPARENT' : 'OPAQUE'));
+    const trig = triggerFor(entry, alertId);
+    if (trig) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(entry.title), 'TRIGGER:' + trig.value, 'END:VALARM');
+    }
+    lines.push('END:VEVENT', 'END:VCALENDAR');
+    return lines.map(fold).join('\r\n') + '\r\n';
+  }
+
+  function fileName(item) {
+    const entry = entryFor(item);
+    const slug = entry.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'plan';
+    return 'full-score-' + slug + '-' + entry.date + '.ics';
+  }
+
+  /* The only Google address the app builds. Fixed host and path, every value URL encoded. */
+  const GOOGLE_BASE = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
+  function googleLink(item) {
+    const entry = entryFor(item);
+    const dates = entry.allDay
+      ? compactDate(entry.date) + '/' + compactDate(Dates.add(entry.date, 1))
+      : compactDate(entry.date) + 'T' + compactTime(entry.start) + '/' + compactDate(entry.date) + 'T' + compactTime(entry.end);
+    let url = GOOGLE_BASE + '&text=' + encodeURIComponent(entry.title) + '&dates=' + dates + '&details=' + encodeURIComponent(entry.details);
+    if (entry.location) url += '&location=' + encodeURIComponent(entry.location);
+    if (entry.rrule) url += '&recur=' + encodeURIComponent('RRULE:' + entry.rrule);
+    return url;
+  }
+
+  function download(item, alertId) {
+    const blob = new Blob([build(item, alertId)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: fileName(item) });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  return {
+    TIMED_ALERTS: TIMED_ALERTS,
+    DAY_ALERTS: DAY_ALERTS,
+    GOOGLE_BASE: GOOGLE_BASE,
+    entryFor: entryFor,
+    alertsFor: alertsFor,
+    build: build,
+    fileName: fileName,
+    googleLink: googleLink,
+    download: download
+  };
+})();
+
+/* The sheet behind every "Add to my calendar" button. */
+function openCalendarSheet(item) {
+  const s = { every: item.kind === 'event' && item.event.repeat, alert: '' };
+  openSheet({
+    title: 'Add to my calendar',
+    build: function (body) {
+      function draw(focusKey) {
+        clear(body);
+        const full = item.kind === 'event' ? { kind: 'event', event: item.event, day: item.day, every: s.every } : item;
+        const entry = Cal.entryFor(full);
+        const alerts = Cal.alertsFor(entry);
+        if (!s.alert || !alerts.some(function (a) { return a.id === s.alert; })) s.alert = entry.allDay ? 'night' : 'm30';
+        const when = entry.allDay ? Dates.long(entry.date) : Dates.long(entry.date) + ', ' + Dates.range(entry.start, entry.end);
+        body.appendChild(h('h3', { class: 'detail-title' }, entry.title));
+        body.appendChild(h('p', { class: 'sheet-text' }, s.every ? 'Every ' + item.event.days.slice().sort().map(function (i) { return Dates.DAYS_LONG[i]; }).join(', ') + ', starting ' + when + '.' : when + '.'));
+        if (item.kind === 'event' && item.event.repeat) {
+          body.appendChild(chipGroup('Which ones?', [
+            chip('Every week', s.every, function () { s.every = true; draw('cal-every'); }, 'cal-every'),
+            chip('Just ' + Dates.label(item.day, Dates.today()), !s.every, function () { s.every = false; draw('cal-one'); }, 'cal-one')
+          ]));
+        }
+        body.appendChild(chipGroup('Remind me', alerts.map(function (a) {
+          return chip(a.label, s.alert === a.id, function () { s.alert = a.id; draw('al-' + a.id); }, 'al-' + a.id);
+        })));
+        body.appendChild(h('div', { class: 'btn-row' },
+          h('button', {
+            class: 'btn btn-primary', type: 'button', 'data-k': 'cal-download',
+            onclick: function () {
+              Cal.download(full, s.alert);
+              toast('Calendar file saved. Open it to add it to your calendar.');
+            }
+          }, icon('calendar', 22), 'Add to my calendar')));
+        body.appendChild(h('p', { class: 'sheet-text' }, 'Your phone saves a calendar file. Open it and tap Add. The reminder comes with it.'));
+        body.appendChild(h('p', { class: 'sheet-text' },
+          h('a', { class: 'link', href: Cal.googleLink(full), target: '_blank', rel: 'noopener noreferrer' }, 'Or open it in Google Calendar')));
+        body.appendChild(h('p', { class: 'small-note' }, 'The Google link opens Google with the name and time of this item. Google uses your normal Google alerts.'));
+        if (focusKey) {
+          const el = body.querySelector('[data-k="' + focusKey + '"]');
+          if (el) el.focus();
+        }
+      }
+      draw();
+    }
+  });
+}
