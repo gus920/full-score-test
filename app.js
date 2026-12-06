@@ -6,7 +6,7 @@ const SHEET_IDS = ['add', 'settings', 'scan', 'sport'];
 
 const TABS = [
   { id: 'today', label: 'Today', title: 'Today', icon: 'today' },
-  { id: 'week', label: 'Week', title: 'Your week', icon: 'week' },
+  { id: 'week', label: 'Calendar', title: 'Your week', icon: 'week' },
   { id: 'study', label: 'Study', title: 'Study', icon: 'book' },
   { id: 'add', label: 'Add', title: '', icon: 'plus' },
   { id: 'detective', label: 'Detective', title: 'Time Detective', icon: 'detective' },
