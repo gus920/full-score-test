@@ -542,3 +542,16 @@ textarea.input { resize: vertical; min-height: 88px; }
 .set-sec .credit-line {
   margin-top: 10px;
 }
+
+/* Add to calendar lists on the Calendar tab */
+.cal-add { margin-top: 22px; }
+.cal-add-list { display: grid; gap: 12px; margin-top: 10px; }
+.cal-add-item {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 14px 16px;
+  box-shadow: var(--shadow);
+}
+.cal-add-item .row-title { font-weight: 800; color: var(--navy); }
+.cal-add-item .btn-row { margin-top: 10px; }

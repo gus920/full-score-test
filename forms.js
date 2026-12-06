@@ -311,10 +311,7 @@ function openTaskSheet(taskId) {
           class: 'btn btn-primary', type: 'button',
           onclick: function () { api.close(); App.startCase(t.id); }
         }, icon('clock', 22), 'Start Time Detective'),
-        t.done ? null : h('button', {
-          class: 'btn btn-secondary', type: 'button',
-          onclick: function () { openCalendarSheet({ kind: 'task', task: t }); }
-        }, icon('calendar', 22), 'Add to my calendar'),
+        t.done ? null : calendarActionButtons({ kind: 'task', task: t }),
         h('button', {
           class: 'btn btn-secondary', type: 'button',
           onclick: function () { api.close(); openAddSheet({ task: t }); }
@@ -354,10 +351,7 @@ function openEventSheet(eventId, day) {
         e.location ? h('span', { class: 'tag' }, e.location) : null,
         e.repeat ? h('span', { class: 'tag' }, 'Every ' + e.days.slice().sort().map(function (i) { return Dates.DAYS[i]; }).join(', ')) : null));
       body.appendChild(h('div', { class: 'btn-row' },
-        h('button', {
-          class: 'btn btn-primary', type: 'button',
-          onclick: function () { openCalendarSheet({ kind: 'event', event: e, day: day }); }
-        }, icon('calendar', 22), 'Add to my calendar'),
+        calendarActionButtons({ kind: 'event', event: e, day: day }),
         h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { api.close(); openAddSheet({ event: e }); } }, icon('edit', 22), e.repeat ? 'Edit every week' : 'Edit'),
         e.repeat ? h('button', {
           class: 'btn btn-secondary', type: 'button',
@@ -561,6 +555,29 @@ function openSettings() {
             });
           }
         }, icon('trash', 22), 'Erase everything on this phone')));
+
+      const calBox = h('div');
+      function drawCalendarPref() {
+        clear(calBox);
+        const pref = Store.calendarPref();
+        calBox.appendChild(chipGroup('Default calendar', [
+          chip('Google Calendar', pref === 'google', function () {
+            Store.setCalendar('google');
+            drawCalendarPref();
+            calBox.querySelector('[data-k="pref-google"]').focus();
+          }, 'pref-google'),
+          chip('Apple Calendar or other', pref === 'apple', function () {
+            Store.setCalendar('apple');
+            drawCalendarPref();
+            calBox.querySelector('[data-k="pref-apple"]').focus();
+          }, 'pref-apple')
+        ]));
+      }
+      drawCalendarPref();
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Default calendar'),
+        h('p', { class: 'sheet-text' }, 'New adds go to this calendar first. You can still pick the other one each time.'),
+        calBox));
 
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'About and legal'),

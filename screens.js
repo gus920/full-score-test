@@ -223,6 +223,23 @@ function renderWeek(root) {
   if (!events.length && !tasks.length) {
     root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
+
+  const calItems = [];
+  events.forEach(function (e) { calItems.push({ kind: 'event', event: e, day: sel, title: e.title }); });
+  tasks.forEach(function (t) { calItems.push({ kind: 'task', task: t, title: t.title }); });
+  if (calItems.length) {
+    const googleFirst = preferGoogleCalendar();
+    root.appendChild(h('section', { class: 'block cal-add' },
+      h('h2', { class: 'block-title' }, 'Add to your calendar'),
+      h('p', { class: 'block-note' }, googleFirst
+        ? 'Google Calendar adds one event at a time. Tap each item you want to add.'
+        : 'Tap an item to add it to Apple Calendar or another calendar app. Google Calendar is there too.'),
+      h('div', { class: 'cal-add-list' }, calItems.map(function (it) {
+        return h('div', { class: 'cal-add-item' },
+          h('p', { class: 'row-title' }, it.title),
+          h('div', { class: 'btn-row' }, calendarActionButtons(it)));
+      }))));
+  }
 }
 
 /* ---------- Time Detective ---------- */
