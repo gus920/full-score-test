@@ -1,7 +1,7 @@
 'use strict';
 
 /* Change CACHE_VERSION on every release, whenever any app file changes, so phones pick up the update. */
-const CACHE_VERSION = 'full-score-v12';
+const CACHE_VERSION = 'full-score-v13';
 /* The photo reader is big (about 7 MB), so it has its own cache. It is only saved the first time a kid
    uses Snap a schedule, and it is kept across app updates. Change OCR_VERSION only when vendor/ocr changes. */
 const OCR_VERSION = 'full-score-ocr-v1';
