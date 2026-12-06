@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Full Score by The GUS Experience</title>
+  <meta name="description" content="School, practice, and rehearsal on one page. Everything stays on your phone.">
+  <meta name="theme-color" content="#071D49">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Full Score">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <p class="test-banner" id="test-banner">This is a test build of Full Score. It is not the official site.</p>
+  <div id="app">
+    <header class="topbar">
+      <img class="mascot" src="./assets/mascot-160.png" alt="The GUS Experience mascot">
+      <h1 id="title">Today</h1>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings"></button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+    <nav id="tabbar" class="tabbar" aria-label="Main"></nav>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">This app needs JavaScript turned on.</p></noscript>
+  <script src="./guard.js"></script>
+  <script src="./names.js"></script>
+  <script src="./store.js"></script>
+  <script src="./ui.js"></script>
+  <script src="./legal.js"></script>
+  <script src="./forms.js"></script>
+  <script src="./calendar.js"></script>
+  <script src="./ocr.js"></script>
+  <script src="./study.js"></script>
+  <script src="./screens.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
