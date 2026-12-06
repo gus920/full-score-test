@@ -29,7 +29,8 @@ const ICONS = {
   camera: [['path', { d: 'M4 8h3l2-3h6l2 3h3v11H4z' }], ['circle', { cx: 12, cy: 13, r: 3.5 }]],
   book: [['path', { d: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7' }]],
   spark: [['path', { d: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' }]],
-  copy: [['rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }], ['path', { d: 'M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3' }]]
+  copy: [['rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }], ['path', { d: 'M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3' }]],
+  share: [['path', { d: 'M4 12v8h16v-8' }], ['path', { d: 'M12 16V4M7 9l5-5 5 5' }]]
 };
 
 function icon(name, size) {
@@ -60,6 +61,8 @@ function safeAttr(name, value) {
   if (name === 'href') {
     const v = String(value);
     if (v === OFFICIAL_URL || v.slice(0, 5) === 'blob:') return true;
+    /* Messages fallback, built only by Share.smsHref. */
+    if (v.indexOf('sms:?&body=') === 0 && !/[\s"'<>]/.test(v)) return true;
     /* The Google Calendar link: fixed host and path, built only by Cal.googleLink. */
     return v.slice(0, 60) === 'https://calendar.google.com/calendar/render?action=TEMPLATE&' && !/[\s"'<>]/.test(v);
   }
