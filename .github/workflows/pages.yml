@@ -21,6 +21,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Decode images and language data
         run: python3 tools/decode_binaries.py
+      - name: Keep only the app files on the test site
+        run: |
+          rm -rf tools .github
+          find . -name '*.b64' -delete
       - uses: actions/configure-pages@v5
         with:
           enablement: true

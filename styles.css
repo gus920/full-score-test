@@ -506,3 +506,30 @@ textarea.input { resize: vertical; min-height: 88px; }
   border-bottom: 2px solid var(--orange);
 }
 .test-note { color: var(--warm-ink); font-weight: 700; margin: 8px 0; }
+
+/* Credit line: Designed by GI, Gus Intelligence */
+.credit-line {
+  text-align: center;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.app-footer {
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 4px 12px 6px;
+  border-top: 1px solid var(--line);
+}
+.welcoming .app-footer {
+  padding-bottom: calc(12px + var(--bottom));
+}
+.set-sec .credit-line {
+  margin-top: 10px;
+}
