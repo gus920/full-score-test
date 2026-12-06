@@ -1,0 +1,179 @@
+'use strict';
+/* Privacy Policy, Terms of Use and About. Plain data: each page is a list of sections,
+   each section has a heading and short paragraphs. Pages are built with the safe DOM helpers. */
+
+const LEGAL_UPDATED = 'December 6, 2026';
+
+function antiScamLine() {
+  return APP_SHORT_NAME + ' never asks for your password, payment, or personal info. The only official site is gusexperience.org.';
+}
+
+const LEGAL_PAGES = {
+  privacy: {
+    title: 'Privacy Policy',
+    sections: [
+      { h: 'Who we are', p: [
+        'What-A-Rush Media LLC, doing business as The GUS Experience, makes ' + APP_NAME + '. You can reach us only through gusexperience.org.'
+      ] },
+      { h: 'What the app does with your information', p: [
+        'Everything you type stays on this phone. That means your name, sport, homework, practices, games, notes, reviews and Time Detective cases. The app saves them in the browser storage for this app.',
+        'We do not have accounts. We do not receive, collect, copy, store, sell, share or look at what you type.',
+        'There are no ads, no analytics, no trackers and no cookies. No code, fonts or images load from other sites. The photo reader is open source code (Tesseract.js) that is stored with the app and runs on your phone.',
+        'The app also keeps a copy of its own files on your phone so it can open with no internet.'
+      ] },
+      { h: 'Children and families', p: [
+        'This app is made for students. It works without collecting personal information from anyone. Nothing is sent to us, so we do not collect personal information from children under 13 (COPPA).',
+        'Parents and guardians can see and erase everything at any time. Open Settings and tap Erase everything. You can also clear the site data in the browser or delete the app from the home screen.',
+        'If you are under 18, please use the app with a parent or guardian\'s OK.'
+      ] },
+      { h: 'The name field', p: [
+        'Your name is optional. It stays on the phone. The app uses it only to say hello on the Today screen.',
+        'Tip: you can leave it blank or use a nickname.'
+      ] },
+      { h: 'Photos', p: [
+        'Snap a schedule reads the words in a photo right on your phone. The photo is never uploaded, never sent to us and never saved by the app. Only the items you check and save are kept, like anything else you type.',
+        'The app asks for the camera only through your phone\'s normal photo picker. It cannot see your camera or photos any other way.'
+      ] },
+      { h: 'Calendar files and Google Calendar', p: [
+        'Add to my calendar makes a calendar file on your phone. Your phone\'s calendar app opens it. We never see it.',
+        'The Google Calendar link is optional. If you tap it, Google gets the name and time of that one item. Google has its own privacy policy.'
+      ] },
+      { h: 'Make it my sport', p: [
+        'This is off until a parent or guardian turns it on in Settings, and it is only for ages 13 and up.',
+        'It writes a study question that you can copy. The app never sends it anywhere. It takes out anything that looks like a name, email, phone number, address or link before you copy it.',
+        'If you paste it into an AI chatbot like ChatGPT or Gemini, that company gets what you paste. Those services have their own privacy policies, terms and age rules. Follow your school\'s rules about AI.'
+      ] },
+      { h: 'Backups', p: [
+        'The Back up button saves a file on your phone. We never see it. Anyone who gets the file can read it, so treat it like any personal file.',
+        'Only restore files you made yourself with this app.'
+      ] },
+      { h: 'The web host', p: [
+        'The web host that delivers the app files may see your device\'s IP address and keep normal web server logs when you open or update the app. Every website works this way. We do not use that to track or identify you.'
+      ] },
+      { h: 'Links', p: [
+        'The link to gusexperience.org leaves the app. So does the optional Google Calendar link. Those sites have their own policies.'
+      ] },
+      { h: 'Schools', p: [
+        'The app has no school accounts and does not receive student data. If a school wants to use it, the school should contact us through gusexperience.org first. Then we can look at school data privacy rules together, for example New York Education Law 2-d.'
+      ] },
+      { h: 'Please do not type sensitive information', p: [
+        'Do not type passwords, payment card numbers, Social Security numbers or health information into the app.'
+      ] },
+      { h: 'Changes and questions', p: [
+        'If we change this policy, we post the new version in the app with a new date. Questions go through gusexperience.org.'
+      ] }
+    ]
+  },
+
+  terms: {
+    title: 'Terms of Use',
+    sections: [
+      { h: 'What this app is', p: [
+        APP_NAME + ' is an educational planning tool from What-A-Rush Media LLC (The GUS Experience). It is free to use. There is no paywall, no ads and no in-app purchases.'
+      ] },
+      { h: 'What it is not', p: [
+        'It is not medical, mental health, therapy, diagnosis, training, nutrition, legal or professional advice. It is not tutoring.',
+        'We do not promise any grade, eligibility, playing time, scholarship or other result.',
+        'Time Detective builds awareness. It is not a test and it is not a diagnosis.'
+      ] },
+      { h: 'Your schedule is your job', p: [
+        'You are responsible for your own schedule, deadlines and school rules. Check with your teachers and coaches.',
+        'Reminders come from your own calendar app, after you add a calendar file. Check that they were added. Do not rely on the app or your phone to wake you up or alert you.',
+        'Snap a schedule can misread a photo. Check every item before you save it.'
+      ] },
+      { h: 'Your data', p: [
+        'Your data is stored on your device only. You can lose it if you clear browser data, change phones or delete the app. Back up sometimes. We cannot recover it for you.'
+      ] },
+      { h: 'Study guides and Make it my sport', p: [
+        'Study guides are study help, not a replacement for your class. Your teacher\'s notes and rules come first.',
+        'Make it my sport only writes a question. Answers from AI chatbots can be wrong. You are responsible for following the rules of any AI service you use and your school\'s rules about AI and honest work.'
+      ] },
+      { h: 'Use by minors', p: [
+        'If you are under 18, you need a parent or guardian\'s OK to use the app.'
+      ] },
+      { h: 'Acceptable use', p: [
+        'Do not copy, resell, rebrand or reverse engineer the app. Do not misuse the brand. Do not try to break or attack the app.',
+        '© 2026 What-A-Rush Media LLC. The GUS Experience name and mascot are brand marks of What-A-Rush Media LLC. Content belongs to its owners. Files in the app are licensed for personal, household use only.'
+      ] },
+      { h: 'No warranty', p: [
+        'THE APP IS PROVIDED AS IS AND AS AVAILABLE. WE MAKE NO WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, TO THE FULLEST EXTENT ALLOWED BY LAW. THAT INCLUDES ANY WARRANTY THAT THE APP WILL WORK WITHOUT ERRORS, WITHOUT INTERRUPTION OR FOR ANY PARTICULAR PURPOSE.'
+      ] },
+      { h: 'Limit of liability', p: [
+        'To the fullest extent allowed by law, What-A-Rush Media LLC and its owners, employees and contractors are not liable for indirect, incidental, special, consequential or punitive damages. That includes lost data, lost grades and lost opportunities.',
+        'Our total liability for anything related to the app is limited to 0 dollars, since the app is free.',
+        'Some places do not allow these limits. If that is where you live, they may not apply to you.'
+      ] },
+      { h: 'Governing law', p: [
+        'New York law applies to these Terms. Disputes go to the courts located in New York State, except where the law says otherwise for consumers.'
+      ] },
+      { h: 'Changes', p: [
+        'We can change or stop the app and these Terms. If you keep using the app after a change, you accept the new Terms.',
+        'Contact us only through gusexperience.org.'
+      ] }
+    ]
+  },
+
+  about: {
+    title: 'About ' + APP_SHORT_NAME,
+    sections: [
+      { h: 'Stay safe', p: [ null ] },
+      { h: 'What it is for', p: [
+        APP_NAME + ' is an educational tool only. It is not therapy, medical care, diagnosis, training or nutrition advice.'
+      ] },
+      { h: 'Version', p: [ null ] },
+      { h: 'Credits', p: [
+        'Made by Coach Gus Kennedy and The GUS Experience, an educational brand of What-A-Rush Media LLC. The mascot and the GUS Experience name are brand marks of What-A-Rush Media LLC.',
+        'Built with plain HTML, CSS and JavaScript. Nothing loads from other sites.',
+        'The photo reader uses Tesseract.js and Tesseract language data, open source under the Apache License 2.0. The license files are in the app folder vendor/ocr.',
+        'Study guides marked Sample were written with the help of an AI writing tool (Claude) and are checked by Coach Gus.'
+      ] }
+    ]
+  }
+};
+
+/* Paragraphs that depend on the app name or version are filled in here, when the page opens. */
+function legalText(key, sectionIndex, text) {
+  if (text) return text;
+  if (key === 'about' && sectionIndex === 0) return antiScamLine();
+  if (key === 'about' && sectionIndex === 2) return APP_NAME + ' version ' + APP_VERSION + '.';
+  return '';
+}
+
+function openLegalPage(key) {
+  const page = LEGAL_PAGES[key];
+  if (!page) return;
+  openSheet({
+    title: page.title,
+    page: true,
+    docTitle: page.title + ' | ' + APP_NAME,
+    build: function (body) {
+      body.appendChild(h('p', { class: 'muted' }, 'Last updated: ' + LEGAL_UPDATED));
+      page.sections.forEach(function (sec, i) {
+        body.appendChild(h('section', { class: 'legal-sec' },
+          h('h2', null, sec.h),
+          sec.p.map(function (text) { return h('p', null, legalText(key, i, text)); })));
+      });
+      body.appendChild(h('p', { class: 'legal-sec' }, officialLink('Visit gusexperience.org')));
+    }
+  });
+}
+
+/* A small list of the three pages. Opened from the welcome screen and from Settings. */
+function legalButtons(afterOpen) {
+  return ['privacy', 'terms', 'about'].map(function (key) {
+    return h('button', {
+      class: 'row legal-row', type: 'button',
+      onclick: function () { if (afterOpen) afterOpen(); openLegalPage(key); }
+    }, h('span', { class: 'row-title' }, LEGAL_PAGES[key].title), h('span', { class: 'go' }, icon('right')));
+  });
+}
+
+function openLegalMenu() {
+  openSheet({
+    title: 'Privacy and Terms',
+    build: function (body) {
+      body.appendChild(h('p', { class: 'scam-line' }, antiScamLine()));
+      body.appendChild(h('div', { class: 'list' }, legalButtons()));
+    }
+  });
+}
