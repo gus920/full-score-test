@@ -142,6 +142,8 @@ function renderToday(root) {
       h('span', { class: 'ring-num' }, done + '/' + total)),
     h('p', { class: 'hero-count' }, total ? done + ' of ' + total + ' done' : 'Nothing due today')));
 
+  root.appendChild(shareWeekButton());
+
   if (!total && !events.length && !coming.length) {
     root.appendChild(h('div', { class: 'empty' },
       h('p', null, 'Nothing planned yet. Tap the orange + to add your first thing. Your week is on the Calendar tab at the bottom.')));
@@ -195,6 +197,8 @@ function renderWeek(root) {
       h('h2', null, 'Week of ' + Dates.short(start)),
       h('p', null, parts.length ? parts.join(', ') : 'This is your week calendar. Nothing planned yet.')),
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', onclick: function () { go(1); } }, icon('right'))));
+
+  root.appendChild(shareWeekButton());
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
     const count = Store.tasksDueOn(d).length + Store.eventsOn(d).length;

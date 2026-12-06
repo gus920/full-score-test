@@ -200,6 +200,10 @@ a.btn.btn-secondary { color: var(--blue); }
 }
 .empty.small { padding: 16px; margin-top: 12px; }
 
+.share-week { margin-top: 16px; }
+.share-week .btn { width: 100%; }
+.share-preview { min-height: 220px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+
 /* Sections and rows */
 .block { margin-top: 22px; }
 .block-title { font-size: 20px; font-weight: 800; color: var(--navy); }

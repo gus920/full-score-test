@@ -579,6 +579,31 @@ function openSettings() {
         h('p', { class: 'sheet-text' }, 'New adds go to this calendar first. You can still pick the other one each time.'),
         calBox));
 
+      const langBox = h('div');
+      function drawLangPref() {
+        clear(langBox);
+        const pref = Store.langPref();
+        langBox.appendChild(chipGroup('Language for share text', [
+          chip('English', pref === 'en', function () {
+            Store.setLang('en');
+            if (typeof Share !== 'undefined') Share.applyLang();
+            drawLangPref();
+            langBox.querySelector('[data-k="pref-en"]').focus();
+          }, 'pref-en'),
+          chip('Español', pref === 'es', function () {
+            Store.setLang('es');
+            if (typeof Share !== 'undefined') Share.applyLang();
+            drawLangPref();
+            langBox.querySelector('[data-k="pref-es"]').focus();
+          }, 'pref-es')
+        ]));
+      }
+      drawLangPref();
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Language'),
+        h('p', { class: 'sheet-text' }, 'The text you share with a parent uses this language. English and Spanish are both available.'),
+        langBox));
+
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'About and legal'),
         h('div', { class: 'list' }, legalButtons()),

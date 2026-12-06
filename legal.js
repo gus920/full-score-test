@@ -27,7 +27,7 @@ const LEGAL_PAGES = {
         'If you are under 18, please use the app with a parent or guardian\'s OK.'
       ] },
       { h: 'The name field', p: [
-        'Your name is optional. It stays on the phone. The app uses it only to say hello on the Today screen.',
+        'Your name is optional. It stays on the phone. The app uses it to say hello on the Today screen, and, if you share your week, to put your first name on that summary.',
         'Tip: you can leave it blank or use a nickname.'
       ] },
       { h: 'Photos', p: [
@@ -37,6 +37,10 @@ const LEGAL_PAGES = {
       { h: 'Calendar files and Google Calendar', p: [
         'Add to my calendar opens Google Calendar with the event filled in, unless you pick Apple Calendar or another app in Settings. We never see it.',
         'The Google Calendar link is optional. If you tap it, Google gets the name and time of that one item. Google has its own privacy policy.'
+      ] },
+      { h: 'Share my week with a parent', p: [
+        'Share my week with a parent writes a short summary on your phone. It leaves the phone only if you choose to send or copy it. We never see it.',
+        'The summary can include your first name if you typed one, plus homework, tests and practices you added. It does not include your last name or any other personal details from Settings.'
       ] },
       { h: 'Make it my sport', p: [
         'This is off until a parent or guardian turns it on in Settings, and it is only for ages 13 and up.',
