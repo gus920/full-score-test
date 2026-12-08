@@ -1,5 +1,5 @@
 # Response headers for Netlify and Cloudflare Pages (same syntax on both).
-# GitHub Pages cannot send these. See COMPLIANCE_NOTES.md.
+# GitHub Pages cannot send these. This file is not used by the GitHub Pages workflow.
 # If the app is hosted in a sub folder, change the paths below to match, for example /planner/*.
 # This file is a host setting. It is not an app file, so it is NOT in the sw.js precache list.
 

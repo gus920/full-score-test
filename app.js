@@ -37,7 +37,7 @@ const App = {
     App.go('detective');
   },
 
-  refresh(resetScroll) {
+  refresh(resetScroll, focusKey) {
     stopTimer();
     const view = document.getElementById('view');
     const hadFocus = view.contains(document.activeElement);
@@ -66,9 +66,72 @@ const App = {
     });
     view.scrollTop = keep;
     document.title = (welcoming || !tabTitle(App.tab) ? '' : tabTitle(App.tab) + ' | ') + APP_NAME;
+    showStorageBanner();
+    if (focusKey && /^[A-Za-z0-9-]+$/.test(focusKey)) {
+      const el = view.querySelector('[data-k="' + focusKey + '"]');
+      if (el) { el.focus({ preventScroll: true }); return; }
+    }
     if (hadFocus && !document.querySelector('.backdrop')) view.focus({ preventScroll: true });
   }
 };
+
+function showStorageBanner() {
+  const app = document.getElementById('app');
+  if (!app || typeof Store === 'undefined' || !Store.memoryOnly) return;
+  let el = document.getElementById('save-banner');
+  if (!el) {
+    el = h('p', { class: 'save-banner', id: 'save-banner', role: 'status', hidden: true });
+    const view = document.getElementById('view');
+    app.insertBefore(el, view);
+  }
+  clear(el);
+  if (Store.memoryOnly()) {
+    el.hidden = false;
+    el.appendChild(document.createTextNode('This browser is not saving your plans. They will be gone when you close the app. '));
+    el.appendChild(h('button', { class: 'save-banner-btn', type: 'button', onclick: openSettings }, 'Back up in Settings'));
+    return;
+  }
+  if (Store.hasConflict()) {
+    el.hidden = false;
+    el.appendChild(document.createTextNode('Another tab saved your plan, so the latest change on this tab was not kept. '));
+    el.appendChild(h('button', { class: 'save-banner-btn', type: 'button', onclick: keepThisTab }, 'Keep this tab'));
+    el.appendChild(document.createTextNode(' or '));
+    el.appendChild(h('button', { class: 'save-banner-btn', type: 'button', onclick: reloadFromOtherTab }, 'Reload'));
+    return;
+  }
+  if (Store.isStale()) {
+    el.hidden = false;
+    el.appendChild(document.createTextNode('Your plan changed in another tab. '));
+    el.appendChild(h('button', { class: 'save-banner-btn', type: 'button', onclick: reloadFromOtherTab }, 'Reload'));
+    return;
+  }
+  el.hidden = true;
+}
+
+function reloadFromOtherTab() {
+  closeAllSheets();
+  const changed = Store.pullExternal();
+  if (changed) resetPlannerUi();
+  if (!changed && Store.hasConflict()) {
+    showStorageBanner();
+    toast('Could not load the other tab. Your latest change here is still on this screen.');
+    return;
+  }
+  App.refresh(true);
+  if (changed) toast('Loaded the plan from your other tab.');
+}
+
+function keepThisTab() {
+  if (Store.keepMine()) {
+    App.refresh();
+    toast('Kept this tab. The other tab may be out of date.');
+  } else showStorageBanner();
+}
+
+function typingNow() {
+  const el = document.activeElement;
+  return !!(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
 
 function tabTitle(id) {
   const tab = TABS.filter(function (t) { return t.id === id; })[0];
@@ -142,7 +205,8 @@ function start() {
   document.title = APP_NAME;
   Store.init(function (kind) {
     if (kind === 'recovered') toast('Your saved plans could not be read, so you are starting fresh. A copy is kept on this phone.');
-    else toast('This browser is not letting the app save. Your plans work for now, but they will be gone when you close the app. Back up before you leave.');
+    else if (kind === 'blocked') toast('This browser is not letting the app save. Your plans work for now, but they will be gone when you close the app. Back up before you leave.');
+    else if (kind === 'conflict') showStorageBanner();
   });
   if (typeof Share !== 'undefined') Share.applyLang();
   buildChrome();
@@ -152,7 +216,29 @@ function start() {
     App.installPrompt = e;
   });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && Store.data.profile.welcomed) App.refresh();
+    if (document.hidden) return;
+    if (!Store.memoryOnly() && !Store.hasConflict()) {
+      if (!typingNow() && !document.querySelector('.backdrop')) {
+        if (Store.pullExternal()) resetPlannerUi();
+      } else if (Store.remoteNewer()) Store.markStale();
+    }
+    if (Store.data.profile.welcomed) App.refresh();
+    else showStorageBanner();
+  });
+  window.addEventListener('storage', function (e) {
+    if (!e || e.key !== Store.storageKey()) return;
+    if (Store.memoryOnly() || Store.hasConflict()) {
+      showStorageBanner();
+      return;
+    }
+    if (!typingNow() && !document.querySelector('.backdrop') && Store.pullExternal()) {
+      resetPlannerUi();
+      if (Store.data.profile.welcomed) App.refresh();
+      toast('Updated from your other tab.');
+      return;
+    }
+    Store.markStale();
+    showStorageBanner();
   });
 
   /* Only demo mode reads the address bar, and only for these fixed words. */

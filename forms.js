@@ -244,7 +244,7 @@ function openAddSheet(opts) {
     }
     sheetApi.close();
     App.refresh();
-    toast(editing ? 'Saved. Nice work.' : 'Added to Full Score. Nice work.');
+    toastIfSaved(editing ? 'Saved. Nice work.' : 'Added to Full Score. Nice work.');
   }
 
   function render(focusKey) {
@@ -306,6 +306,7 @@ function openTaskSheet(taskId) {
         h('span', { class: 'tag' }, t.done ? 'Done' : 'Due ' + Dates.label(t.due, today)),
         t.est ? h('span', { class: 'tag' }, 'Guess ' + t.est + ' min') : null));
       if (t.notes) body.appendChild(h('p', { class: 'sheet-text notes' }, t.notes));
+      body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
       body.appendChild(h('div', { class: 'btn-row' },
         t.done ? null : h('button', {
           class: 'btn btn-primary', type: 'button',
@@ -324,7 +325,7 @@ function openTaskSheet(taskId) {
               Store.removeTask(t.id);
               api.close();
               App.refresh();
-              toast('Deleted.');
+              toastIfSaved('Deleted.');
             });
           }
         }, icon('trash', 22), 'Delete')));
@@ -350,12 +351,13 @@ function openEventSheet(eventId, day) {
         e.type === 'game' ? h('span', { class: 'tag' }, e.home === 'home' ? 'Home' : 'Away') : null,
         e.location ? h('span', { class: 'tag' }, e.location) : null,
         e.repeat ? h('span', { class: 'tag' }, 'Every ' + e.days.slice().sort().map(function (i) { return Dates.DAYS[i]; }).join(', ')) : null));
+      body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
       body.appendChild(h('div', { class: 'btn-row' },
         calendarActionButtons({ kind: 'event', event: e, day: day }),
         h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { api.close(); openAddSheet({ event: e }); } }, icon('edit', 22), e.repeat ? 'Edit every week' : 'Edit'),
         e.repeat ? h('button', {
           class: 'btn btn-secondary', type: 'button',
-          onclick: function () { Store.skipEventDay(e.id, day); api.close(); App.refresh(); toast('Skipped for ' + Dates.label(day, Dates.today()).toLowerCase() + '.'); }
+          onclick: function () { Store.skipEventDay(e.id, day); api.close(); App.refresh(); toastIfSaved('Skipped for ' + Dates.label(day, Dates.today()).toLowerCase() + '.'); }
         }, 'Skip just this day') : null,
         h('button', {
           class: 'btn btn-danger-quiet', type: 'button',
@@ -369,7 +371,7 @@ function openEventSheet(eventId, day) {
               Store.removeEvent(e.id);
               api.close();
               App.refresh();
-              toast('Deleted.');
+              toastIfSaved('Deleted.');
             });
           }
         }, icon('trash', 22), e.repeat ? 'Delete every week' : 'Delete')));
@@ -394,15 +396,21 @@ function backupSummary(sum) {
 
 const RESTORE_ERRORS = {
   type: 'That does not look like a Full Score backup file. Nothing was changed.',
-  size: 'That file is too big to be a Full Score backup. Nothing was changed.',
+  size: 'That file is too big to restore here. Nothing was changed.',
   newer: 'That backup came from a newer version of the app. Nothing was changed.',
   format: 'That file is not a Full Score backup. Nothing was changed.',
   read: 'Could not read that file. Nothing was changed.',
-  save: 'This phone has no room to save that backup. Nothing was changed.'
+  save: 'This browser did not save that backup. Nothing was changed. If storage is blocked or full, free some space and try again.',
+  conflict: 'Another tab saved your plan while this restore was open. Nothing was changed. Reload this tab and try again.'
 };
 
 function downloadBackup() {
-  const blob = new Blob([Store.exportJson()], { type: 'application/json' });
+  const text = Store.exportJson();
+  if (Store.bytes(text) > Store.MAX_BACKUP_BYTES) {
+    toast('This backup is too big to restore later. Delete some old items and try again.');
+    return;
+  }
+  const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: 'full-score-backup-' + Dates.today() + '.json' });
   document.body.appendChild(a);
@@ -429,7 +437,7 @@ function openSettings() {
         field('Your sport or sports', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, value: sports, autocomplete: 'off', oninput: function (e) { sports = e.target.value; } })),
         h('button', {
           class: 'btn btn-primary', type: 'button',
-          onclick: function () { Store.updateProfile(name, sports); App.refresh(); toast('Saved.'); }
+          onclick: function () { Store.updateProfile(name, sports); App.refresh(); toastIfSaved('Saved.'); }
         }, 'Save')));
 
       const installBox = h('div', { class: 'install-box' });
@@ -468,12 +476,12 @@ function openSettings() {
               drawParent();
               App.refresh();
               parentBox.querySelector('[data-k="parent-sport"]').focus();
-              toast('Make it my sport is off.');
+              toastIfSaved('Make it my sport is off.');
               return;
             }
             confirmSheet({
               title: 'For parents and guardians',
-              message: 'Make it my sport writes a study question your teen can copy into an AI chatbot they already use, like ChatGPT or Gemini. Full Score never sends anything. Those chatbots have their own rules, and most are for ages 13 and up with a parent OK for teens. Turn it on?',
+              message: 'Make it my sport writes a study question your teen can copy into an AI chatbot they already use, like ChatGPT or Gemini. Full Score never sends it. This switch does not check that you are a parent. It is a check you make on this phone. Those chatbots have their own rules, and most ask for ages 13 and up. Turn it on?',
               confirmText: 'I am the parent. Turn it on'
             }).then(function (yes) {
               if (!yes) return;
@@ -482,7 +490,7 @@ function openSettings() {
               App.refresh();
               const el = parentBox.querySelector('[data-k="parent-sport"]');
               if (el) el.focus();
-              toast('Make it my sport is on. Your teen confirms they are 13 or older in the Study tab.');
+              toastIfSaved('Make it my sport is on. Your teen confirms they are 13 or older in the Study tab.');
             });
           }
         }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Allow Make it my sport (ages 13 and up)')));
@@ -490,7 +498,7 @@ function openSettings() {
       drawParent();
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'For parents'),
-        h('p', { class: 'sheet-text' }, 'Off at first. When it is on, a teen 13 or older can copy a study question to paste into their own AI chatbot. Names, emails and phone numbers are taken out first. Turning it off also clears the age check.'),
+        h('p', { class: 'sheet-text' }, 'Off at first. This switch is a check on this phone. The app cannot tell if a parent is the one tapping it. When it is on, a student who says they are 13 or older can copy a study question into their own AI chatbot. The app tries to remove common personal details first, but it can miss some. Read the question before you copy it. Do not paste a whole schedule that still has names or addresses. Turning the switch off also clears the age check.'),
         parentBox));
 
       const restoreMsg = h('p', { class: 'form-error', role: 'alert', hidden: true });
@@ -517,7 +525,12 @@ function openSettings() {
             confirmText: 'Restore it', danger: true
           }).then(function (yes) {
             if (!yes) return;
-            if (!Store.replaceAll(result.data)) { showRestoreError('save'); return; }
+            if (!Store.replaceAll(result.data)) {
+              showRestoreError(Store.hasConflict() ? 'conflict' : 'save');
+              return;
+            }
+            resetPlannerUi();
+            if (typeof Share !== 'undefined') Share.applyLang();
             api.close();
             App.refresh(true);
             toast('Backup restored.');
@@ -547,7 +560,13 @@ function openSettings() {
               if (!first) return;
               return confirmSheet({ title: 'Last check', message: 'Are you sure? A backup is the only way to get it back.', confirmText: 'Yes, erase it all', danger: true }).then(function (second) {
                 if (!second) return;
-                Store.eraseAll();
+                if (!Store.eraseAll()) {
+                  api.close();
+                  App.refresh(true);
+                  return;
+                }
+                resetPlannerUi();
+                if (typeof Share !== 'undefined') Share.applyLang();
                 api.close();
                 App.refresh(true);
                 toast('Everything was erased.');

@@ -65,17 +65,24 @@ const Guides = (function () {
     };
   }
 
+  const GUIDE_TIMEOUT_MS = 8000;
   function getJson(path) {
-    return fetch(path, { credentials: 'same-origin', cache: 'no-cache' }).then(function (res) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(function () { if (controller) controller.abort(); }, GUIDE_TIMEOUT_MS);
+    return fetch(path, {
+      credentials: 'same-origin',
+      cache: 'no-cache',
+      signal: controller ? controller.signal : undefined
+    }).then(function (res) {
       if (!res.ok) throw new Error('missing');
       return res.text();
     }).then(function (text) {
       if (text.length > 300000) throw new Error('size');
       return JSON.parse(text);
-    });
+    }).finally(function () { clearTimeout(timer); });
   }
 
-  /* Resolves a list of clean guides. A bad file is skipped, it never breaks the tab. */
+  /* Resolves a list of clean guides. A failed load is not cached, so Retry can try again. */
   function load() {
     if (cache) return Promise.resolve(cache);
     return getJson('./guides/index.json').then(function (idx) {
@@ -86,12 +93,20 @@ const Guides = (function () {
         return getJson('./guides/' + f).then(cleanGuide).catch(function () { return null; });
       }));
     }).then(function (list) {
-      cache = list.filter(Boolean);
+      const missing = list.some(function (g) { return !g; });
+      const guides = list.filter(Boolean);
+      if (missing) {
+        if (!guides.length) throw new Error('guides');
+        return guides;
+      }
+      cache = guides;
       return cache;
     });
   }
 
-  return { load: load, cleanGuide: cleanGuide, VERSIONS: VERSIONS };
+  function reset() { cache = null; }
+
+  return { load: load, reset: reset, cleanGuide: cleanGuide, VERSIONS: VERSIONS, GUIDE_TIMEOUT_MS: GUIDE_TIMEOUT_MS };
 })();
 
 const StudyUI = { guides: null, error: false };
@@ -134,7 +149,20 @@ function renderStudy(root) {
   root.appendChild(h('section', { class: 'block' }, h('h2', { class: 'block-title' }, 'Study guides'), listBox));
   function drawList() {
     clear(listBox);
-    if (StudyUI.error) { listBox.appendChild(h('p', { class: 'empty small' }, 'The study guides could not load. Check your internet and open this tab again.')); return; }
+    if (StudyUI.error) {
+      listBox.appendChild(h('p', { class: 'empty small' }, 'The study guides could not load. Check your internet and try again.'));
+      listBox.appendChild(h('button', {
+        class: 'btn btn-secondary', type: 'button', 'data-k': 'guides-retry',
+        onclick: function () {
+          StudyUI.error = false;
+          StudyUI.guides = null;
+          Guides.reset();
+          drawList();
+          loadGuides();
+        }
+      }, 'Retry'));
+      return;
+    }
     if (!StudyUI.guides) { listBox.appendChild(h('p', { class: 'block-note' }, 'Loading guides...')); return; }
     if (!StudyUI.guides.length) { listBox.appendChild(h('p', { class: 'block-note' }, 'No guides yet. Coach Gus is adding them.')); return; }
     StudyUI.guides.forEach(function (g) {
@@ -147,12 +175,19 @@ function renderStudy(root) {
             g.sample ? h('span', { class: 'tag warm' }, 'Sample') : null))));
     });
   }
-  drawList();
-  if (!StudyUI.guides && !StudyUI.error) {
-    Guides.load().then(function (list) { StudyUI.guides = list; }).catch(function () { StudyUI.error = true; }).then(function () {
+  function loadGuides() {
+    Guides.load().then(function (list) {
+      StudyUI.guides = list;
+      StudyUI.error = false;
+    }).catch(function () {
+      StudyUI.error = true;
+      StudyUI.guides = null;
+    }).then(function () {
       if (App.tab === 'study' && document.contains(listBox)) drawList();
     });
   }
+  drawList();
+  if (!StudyUI.guides && !StudyUI.error) loadGuides();
 
   root.appendChild(sportPromptCard());
 }
@@ -218,14 +253,35 @@ const SportPrompt = (function () {
     { kind: 'phone', re: /(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\b\d{3})[\s.-]?\d{3}[\s.-]?\d{4}\b/g, put: '' },
     { kind: 'phone', re: /\b\d{3}[\s.-]\d{4}\b/g, put: '' },
     { kind: 'number', re: /\b\d{7,}\b/g, put: '' },
-    { kind: 'address', re: /\b\d{1,6}\s+(?:[A-Z][a-z]+\s+){1,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Ct|Court|Way|Pl|Place|Ter|Terrace|Pkwy|Parkway)\b\.?/g, put: '' },
+    { kind: 'address', re: /\b\d{1,6}\s+(?:[A-Za-z][A-Za-z.'-]*\s+){0,3}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Ct|Court|Way|Pl|Place|Ter|Terrace|Pkwy|Parkway)\b\.?/gi, put: '' },
+    { kind: 'school', re: /\b(?:PS|MS|IS|JHS|HS|P\.S\.|M\.S\.|I\.S\.)\s*\d{1,4}\b/g, put: 'my school' },
     { kind: 'name', re: new RegExp('\\b(?:my name is|my name\'s|me llamo|mi nombre es|i am called|call me|name:|nombre:)\\s*' + NAME_WORDS + '(?:\\s+' + NAME_WORDS + ')?', 'gi'), put: '' },
     { kind: 'name', re: new RegExp('\\b(?:I\'m|I am|soy)\\s+(?=[A-Z])' + NAME_WORDS + '(?:\\s+' + NAME_WORDS + ')?', 'g'), put: '' },
     { kind: 'name', re: new RegExp('\\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Coach|Sr|Sra|Srta)\\.?\\s+' + NAME_WORDS + '(?:\\s+' + NAME_WORDS + ')?', 'g'), put: 'my teacher' },
     { kind: 'school', re: new RegExp('\\b(?:' + NAME_WORDS + '\\s+){1,3}(?:High School|Middle School|Elementary|Academy|Prep|School)\\b', 'g'), put: 'my school' }
   ];
 
-  /* Takes out anything that looks like a name, email, phone number, address, link or ID number. */
+  const NAME_SKIP = {
+    law: 1, laws: 1, gas: 1, ideal: 1, street: 1, avenue: 1, road: 1, school: 1, high: 1, middle: 1,
+    theory: 1, principle: 1, equation: 1, theorem: 1, force: 1, energy: 1, chapter: 1, unit: 1,
+    test: 1, quiz: 1, practice: 1, monday: 1, tuesday: 1, wednesday: 1, thursday: 1, friday: 1,
+    saturday: 1, sunday: 1, january: 1, february: 1, march: 1, april: 1, may: 1, june: 1, july: 1,
+    august: 1, september: 1, october: 1, november: 1, december: 1, math: 1, english: 1, science: 1,
+    history: 1, reading: 1, spanish: 1, french: 1, art: 1, music: 1, band: 1, newton: 1, boyle: 1,
+    charles: 1, dalton: 1, court: 1, park: 1, field: 1, home: 1, game: 1, team: 1, coach: 1,
+    combined: 1, algebra: 1, geometry: 1, biology: 1, chemistry: 1, physics: 1
+  };
+
+  /* Two capitalized words after "with" (and similar) are treated as a name. School words are left alone. */
+  function stripNamePairs(t, removed) {
+    return t.replace(/\b(with|for|see|meet)\s+([A-Z][a-z]{1,20})\s+([A-Z][a-z]{1,20})\b/g, function (all, lead, a, b) {
+      if (NAME_SKIP[a.toLowerCase()] || NAME_SKIP[b.toLowerCase()]) return all;
+      removed.name = (removed.name || 0) + 1;
+      return lead;
+    });
+  }
+
+  /* Tries to take out common personal details. It can miss some. */
   function scrub(text) {
     let t = Store.clean(typeof text === 'string' ? text : '', 2000, false);
     const removed = {};
@@ -236,6 +292,7 @@ const SportPrompt = (function () {
         return r.put.replace('$1', typeof args[1] === 'string' ? args[1] : '');
       });
     });
+    t = stripNamePairs(t, removed);
     /* The kid's own saved name, if it shows up. */
     const own = Store.data && Store.data.profile ? Store.data.profile.name.trim() : '';
     if (own.length >= 2) {
@@ -245,9 +302,10 @@ const SportPrompt = (function () {
       });
     }
     /* Words left hanging after a removal, like "email" or "call me at". */
+    t = t.replace(/\bwith\s+at\b/gi, 'at');
     t = t.replace(/\b(?:my\s+)?(?:e-?mail(?: address)?|phone(?: number)?|cell|call(?: me)?|text(?: me)?|number|tel|address|username)\b\s*(?:is|at|:)?\s*(?=[,.;!?]|$)/gi, '');
     t = t.replace(/[<>{}`]/g, ' ').replace(/\s{2,}/g, ' ').replace(/\s+([,.!?;:])/g, '$1');
-    t = t.replace(/([,;:])(?:\s*[,;:.])+/g, '$1').replace(/[,;:]\s*\./g, '.').replace(/^[\s,.;:!?]+/, '').replace(/\.{2,}/g, '.').trim();
+    t = t.replace(/([,;:])(?:\s*[,;:.])+/g, '$1').replace(/[,;:]\s*\./g, '.').replace(/^[\s,.;:!?]+/, '').replace(/[\s,;:]+$/g, '').replace(/\.{2,}/g, '.').trim();
     if (t.length > MAX_TOPIC) t = t.slice(0, MAX_TOPIC).replace(/\s+\S*$/, '').trim();
     return { text: t, removed: removed };
   }
@@ -287,7 +345,7 @@ const SportPrompt = (function () {
 function removedText(removed) {
   const names = { email: 'email', link: 'link', handle: 'username', phone: 'phone number', number: 'ID number', address: 'address', name: 'name', school: 'school name' };
   const parts = Object.keys(removed).map(function (k) { return plural(removed[k], names[k] || 'item'); });
-  return parts.length ? 'To keep you safe, I took out: ' + listText(parts) + '.' : '';
+  return parts.length ? 'I tried to take out: ' + listText(parts) + '. Read the question before you copy it. I can miss things.' : '';
 }
 
 function sportPromptCard() {
@@ -310,6 +368,7 @@ function sportPromptCard() {
       }
     }, 'Continue');
     card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music.'));
+    card.appendChild(h('p', { class: 'small-note' }, 'The box below is your own check. This app cannot tell how old you are.'));
     card.appendChild(h('label', { class: 'switch-line' },
       h('input', { type: 'checkbox', class: 'box', onchange: function (e) { checked = e.target.checked; } }),
       h('span', null, 'I am 13 or older')));
@@ -380,7 +439,7 @@ function openSportPrompt(startText) {
       body.appendChild(h('div', { class: 'btn-row' },
         h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { const r = update(); copyText(r.prompt, out); } }, icon('copy', 22), 'Copy my question')));
       body.appendChild(h('p', { class: 'sheet-text' }, 'Next: open your own ChatGPT or Gemini and paste it in. Full Score does not send anything. It stays on your phone until you paste it.'));
-      body.appendChild(h('p', { class: 'small-note' }, 'AI helpers can be wrong. Check the answer with your notes or your teacher.'));
+      body.appendChild(h('p', { class: 'small-note' }, 'Read the question before you copy it. The app tries to remove common personal details, but it can miss some. Do not send names, addresses, or your school. AI helpers can be wrong. Check the answer with your notes or your teacher.'));
       update();
     }
   });

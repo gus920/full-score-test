@@ -6,7 +6,7 @@ Live test page: https://gus920.github.io/full-score-test/
 
 The app stays on your phone. There is no sign in, no ads, and no account. Nothing is sent to us.
 
-Version 1.3.1. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
+Version 1.3.7. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
 
 ## Try it (for student testers)
 

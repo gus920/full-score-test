@@ -403,6 +403,11 @@ textarea.input { resize: vertical; min-height: 88px; }
 .sheet:focus { outline: none; box-shadow: none; }
 .backdrop.page { align-items: stretch; background: var(--bg); }
 .sheet.page { max-width: 480px; max-height: none; height: 100%; border-radius: 0; }
+.backdrop.page .sheet-head {
+  padding-top: calc(8px + var(--top));
+  padding-left: calc(8px + var(--left));
+  padding-right: calc(8px + var(--right));
+}
 .sheet-head .back { padding-left: 12px; }
 .page-title { font-size: 28px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
 .legal-sec { margin-top: 22px; }
@@ -519,6 +524,24 @@ textarea.input { resize: vertical; min-height: 88px; }
   border-bottom: 2px solid var(--orange);
 }
 .test-note { color: var(--warm-ink); font-weight: 700; margin: 8px 0; }
+.save-banner {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 14px;
+  background: #FDECEA;
+  color: #8E1A14;
+  font-size: 15px;
+  font-weight: 700;
+}
+.save-banner-btn {
+  display: inline;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--navy);
+  font-weight: 800;
+  text-decoration: underline;
+}
 
 /* Credit line: Designed by GI, Gus Intelligence */
 .credit-line {

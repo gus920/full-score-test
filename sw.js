@@ -1,10 +1,23 @@
 'use strict';
 
-/* Change CACHE_VERSION on every release, whenever any app file changes, so phones pick up the update. */
-const CACHE_VERSION = 'full-score-v13';
-/* The photo reader is big (about 7 MB), so it has its own cache. It is only saved the first time a kid
-   uses Snap a schedule, and it is kept across app updates. Change OCR_VERSION only when vendor/ocr changes. */
-const OCR_VERSION = 'full-score-ocr-v1';
+/* Cache Storage is shared by every project on this GitHub Pages site.
+   The name includes this install's path so we never delete another project's cache.
+   Change the v14 part on every release, whenever any app file changes. */
+function scopePath() {
+  return new URL(self.registration.scope).pathname;
+}
+const CACHE_VERSION = 'full-score-v14::' + scopePath();
+/* The photo reader is big, so it has its own cache. It is only saved the first time a kid
+   uses Snap a schedule, and it is kept across app updates. Change the ocr version only when vendor/ocr changes. */
+const OCR_VERSION = 'full-score-ocr-v1::' + scopePath();
+
+/* True for this app's caches only: scoped names for this path, or old unscoped full-score-vN names. */
+function fullScoreOwnsCache(name, path) {
+  if (typeof name !== 'string' || name.indexOf('full-score-') !== 0) return false;
+  const split = name.indexOf('::');
+  if (split < 0) return /^full-score-(ocr-)?v\d+$/.test(name);
+  return name.slice(split + 2) === path;
+}
 
 /* The only files this worker will ever cache or serve from the cache. */
 const APP_FILES = [
@@ -59,12 +72,20 @@ self.addEventListener('install', function (event) {
 });
 
 self.addEventListener('activate', function (event) {
+  const path = scopePath();
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE_VERSION && k !== OCR_VERSION; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) {
+        return fullScoreOwnsCache(k, path) && k !== CACHE_VERSION && k !== OCR_VERSION;
+      }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
+
+function keepInCache(cacheName, request, response) {
+  const copy = response.clone();
+  return caches.open(cacheName).then(function (cache) { return cache.put(request, copy); });
+}
 
 self.addEventListener('fetch', function (event) {
   const req = event.request;
@@ -79,7 +100,7 @@ self.addEventListener('fetch', function (event) {
         return cache.match(url.pathname).then(function (hit) {
           if (hit) return hit;
           return fetch(url.pathname).then(function (res) {
-            if (res && res.ok && res.type === 'basic') cache.put(url.pathname, res.clone());
+            if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(OCR_VERSION, url.pathname, res));
             return res;
           });
         });
@@ -88,20 +109,32 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* Study guides: try the network first so new guides show up, then fall back to the saved copy. */
+  /* Study guides: try the network first, but do not wait forever. Then use the saved copy. */
   if (url.pathname.indexOf(GUIDE_DIR) === 0 && GUIDE_RE.test(url.pathname.slice(GUIDE_DIR.length))) {
-    event.respondWith(
+    event.respondWith(new Promise(function (resolve) {
+      let settled = false;
+      const timer = setTimeout(function () {
+        if (settled) return;
+        caches.match(url.pathname).then(function (hit) {
+          if (settled) return;
+          settled = true;
+          resolve(hit || Response.error());
+        });
+      }, 8000);
       fetch(url.pathname).then(function (res) {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then(function (cache) { cache.put(url.pathname, copy); });
-          return res;
-        }
-        return caches.match(url.pathname).then(function (hit) { return hit || res; });
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, url.pathname, res));
+        if (res && res.ok) resolve(res);
+        else caches.match(url.pathname).then(function (hit) { resolve(hit || res); });
       }).catch(function () {
-        return caches.match(url.pathname).then(function (hit) { return hit || Response.error(); });
-      })
-    );
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        caches.match(url.pathname).then(function (hit) { resolve(hit || Response.error()); });
+      });
+    }));
     return;
   }
 
@@ -121,10 +154,7 @@ self.addEventListener('fetch', function (event) {
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then(function (cache) { cache.put(req, copy); });
-        }
+        if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, req, res));
         return res;
       });
     })
