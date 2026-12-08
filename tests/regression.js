@@ -1,0 +1,268 @@
+'use strict';
+/* Assertions for the review fixes. Loaded after the app scripts by tests/run.js. */
+var __fails = 0;
+var __passed = 0;
+function check(name, cond) {
+  if (cond) { __passed += 1; return; }
+  __fails += 1;
+  console.error('FAIL ' + name);
+}
+function eq(name, actual, expected) {
+  if (actual === expected) { __passed += 1; return; }
+  __fails += 1;
+  console.error('FAIL ' + name + '\n  actual: ' + actual + '\n  expected: ' + expected);
+}
+
+Store.init(function () {});
+
+/* 1. A backup over the old 1 MiB cap round-trips, and a bigger one is refused. */
+(function () {
+  const notes = 'ñ'.repeat(1000);
+  const tasks = [];
+  for (let i = 0; i < 900; i++) {
+    tasks.push({
+      id: 't' + i,
+      title: 'Tarea ' + i + ' ñ',
+      subject: 'Ciencias',
+      due: '2026-12-08',
+      est: 20,
+      notes: notes,
+      done: false,
+      doneOn: ''
+    });
+  }
+  const raw = JSON.stringify({
+    app: 'full-score', schema: 1,
+    profile: { name: 'Ana', sports: 'Fútbol', welcomed: true, calendar: 'google', lang: 'es' },
+    tasks: tasks, events: [], cases: [], reviews: {}
+  });
+  check('900-task backup is over 1 MiB', Store.bytes(raw) > 1048576);
+  check('900-task backup is under the shared cap', Store.bytes(raw) <= Store.MAX_BACKUP_BYTES);
+  const parsed = Store.parseBackup(raw);
+  check('900-task backup parses', parsed.ok === true && parsed.data.tasks.length === 900);
+  check('restore writes it', Store.replaceAll(parsed.data) === true);
+  const again = Store.parseBackup(Store.exportJson());
+  check('export of that restore parses', again.ok === true && again.data.tasks.length === 900);
+  check('multilingual note survived', again.data.tasks[0].notes === notes);
+  const tooBig = 'x'.repeat(Store.MAX_BACKUP_BYTES + 1);
+  eq('oversize backup is rejected', Store.parseBackup(tooBig).reason, 'size');
+})();
+
+/* 2. Restore does not report success when storage will not take the write. */
+(function () {
+  const before = Store.data.profile.name;
+  localStorage.blocked = true;
+  const parsed = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 1,
+    profile: { name: 'Should Not Stick', sports: '', welcomed: true },
+    tasks: [], events: [], cases: [], reviews: {}
+  }));
+  check('blocked replaceAll returns false', parsed.ok === true && Store.replaceAll(parsed.data) === false);
+  eq('blocked replaceAll keeps the old name', Store.data.profile.name, before);
+  check('blocked replaceAll is not a successful write', Store.lastWriteOk() === false);
+  localStorage.blocked = false;
+})();
+
+/* 3. Erase and restore clear the in-memory review and Detective draft. */
+(function () {
+  UI.reviewDraft = { worked: 'old week', longer: '', change: '', mood: 4 };
+  UI.reviewKey = Dates.monday(Dates.today());
+  UI.det = { mode: 'result', title: 'Old case' };
+  const fresh = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 1,
+    profile: { name: 'Restored', sports: '', welcomed: true, lang: 'en' },
+    tasks: [], events: [], cases: [], reviews: {}
+  }));
+  check('restore for reset', fresh.ok && Store.replaceAll(fresh.data));
+  resetPlannerUi();
+  check('review draft cleared', UI.reviewDraft === null && UI.reviewKey === '');
+  eq('detective draft cleared', UI.det.mode, 'home');
+  UI.reviewDraft = { worked: 'still here' };
+  UI.reviewKey = '2026-12-07';
+  localStorage.blockRemove = true;
+  check('erase fails when storage blocks removal', Store.eraseAll() === false);
+  eq('failed erase keeps the draft for the caller to decide', UI.reviewDraft.worked, 'still here');
+  localStorage.blockRemove = false;
+  check('erase removes storage', Store.eraseAll() === true);
+  resetPlannerUi();
+  check('erase cleared the draft', UI.reviewDraft === null);
+})();
+
+/* 4. Apostrophes still produce a real Google Calendar link. */
+(function () {
+  const item = {
+    kind: 'event',
+    day: '2026-12-08',
+    every: false,
+    event: {
+      id: 'e1', type: 'game', title: "Read O'Brien", sport: "O'Brien",
+      date: '2026-12-08', start: '16:00', end: '17:00', repeat: false, days: [], skips: [],
+      home: 'away', location: "St. Mary's gym"
+    }
+  };
+  const url = Cal.googleLink(item);
+  check('apostrophe is encoded', url.indexOf("'") < 0);
+  check('google href passes the safe check', isGoogleCalendarHref(url));
+  const u = new URL(url);
+  eq('title round trip', u.searchParams.get('text'), "Read O'Brien");
+  eq('location round trip', u.searchParams.get('location'), "St. Mary's gym");
+  check('sport is in the details', u.searchParams.get('details').indexOf("O'Brien") >= 0);
+  check('evil host is rejected', isGoogleCalendarHref('https://calendar.google.com.evil.com/calendar/render?action=TEMPLATE') === false);
+  check('javascript url is rejected', isGoogleCalendarHref('javascript:alert(1)') === false);
+})();
+
+/* 5. Inherited subject names do not crash the pattern grouping. */
+(function () {
+  const grouped = groupCasesBySubject([
+    { subject: 'constructor', guess: 10, actual: 12 },
+    { subject: 'constructor', guess: 10, actual: 20 },
+    { subject: 'toString', guess: 5, actual: 5 },
+    { subject: '__proto__', guess: 8, actual: 9 },
+    { subject: 'Math', guess: 15, actual: 15 }
+  ]);
+  check('constructor is an array', Array.isArray(grouped['constructor']) && grouped['constructor'].length === 2);
+  check('toString is an array', Array.isArray(grouped['toString']) && grouped['toString'].length === 1);
+  check('__proto__ is an array', Array.isArray(grouped['__proto__']) && grouped['__proto__'].length === 1);
+  grouped['constructor'].push({ subject: 'constructor' });
+  eq('push works on constructor', grouped['constructor'].length, 3);
+})();
+
+/* 6 and 17. Repeating export, skipped days, and a 23:59 end. */
+(function () {
+  const ev = {
+    id: 'p1', type: 'practice', title: 'Practice', sport: 'Basketball',
+    date: '2026-12-07', start: '16:00', end: '17:30', repeat: true, days: [0, 2],
+    skips: ['2026-12-09'], home: 'home', location: ''
+  };
+  const every = { kind: 'event', event: ev, day: '2026-12-09', every: true };
+  const once = { kind: 'event', event: ev, day: '2026-12-07', every: false };
+  check('repeating event asks before either calendar', eventNeedsCalendarChoice(every) === true);
+  check('one-day event does not', eventNeedsCalendarChoice({ kind: 'task', task: { title: 'Hw' } }) === false);
+  const ics = Cal.build(every, 'none', new Date('2026-12-08T12:00:00Z'));
+  check('ics keeps the skipped day', ics.indexOf('EXDATE') >= 0 && ics.indexOf('20261209') >= 0);
+  const g = new URL(Cal.googleLink(every));
+  check('google has the weekly rule', (g.searchParams.get('recur') || '').indexOf('RRULE:FREQ=WEEKLY') === 0);
+  check('google link has no EXDATE parameter', g.search.indexOf('EXDATE') < 0);
+  check('google details name the skipped day', (g.searchParams.get('details') || '').indexOf('Skipped') >= 0);
+  check('one occurrence has no repeat rule', new URL(Cal.googleLink(once)).searchParams.get('recur') === null);
+  const late = {
+    kind: 'event', day: '2026-12-08', every: false,
+    event: {
+      id: 'late', type: 'other', title: 'Late practice', sport: '', date: '2026-12-08',
+      start: '23:59', end: '', repeat: false, days: [], skips: [], home: 'home', location: ''
+    }
+  };
+  const entry = Cal.entryFor(late);
+  eq('23:59 ends the next day', entry.endDate, '2026-12-09');
+  eq('23:59 default length is one hour', entry.end, '00:59');
+  const lateIcs = Cal.build(late, 'none', new Date('2026-12-08T12:00:00Z'));
+  check('ics end is the next day', lateIcs.indexOf('DTEND:20261209T005900') >= 0);
+  check('ics start stays 23:59', lateIcs.indexOf('DTSTART:20261208T235900') >= 0);
+})();
+
+/* 8. Snap a schedule dates and times. */
+(function () {
+  const today = '2026-12-08';
+  let items = OCR.suggest('Práctica 08/12/2026 16:00-18:00', today, { lang: 'spa' });
+  eq('spanish numeric date is 8 Dec', items[0] && items[0].date, '2026-12-08');
+  eq('spanish start', items[0] && items[0].start, '16:00');
+  eq('spanish end is kept', items[0] && items[0].end, '18:00');
+  check('ambiguous numeric date is flagged', !!(items[0] && items[0].dateNote));
+  items = OCR.suggest('Práctica 8 de diciembre de 2027 16:00', today, { lang: 'spa' });
+  eq('explicit spanish year is 2027', items[0] && items[0].date, '2027-12-08');
+  eq('explicit year start', items[0] && items[0].start, '16:00');
+  items = OCR.suggest('Practice 12/08/2026 06:30', today, { lang: 'eng' });
+  eq('english numeric date is 12 Aug? no, Dec 8', items[0] && items[0].date, '2026-12-08');
+  eq('leading zero 06:30 stays morning', items[0] && items[0].start, '06:30');
+  check('06:30 is not guessed as evening', !(items[0] && items[0].timeNote));
+  items = OCR.suggest('Practice 12/08/2026 6:30', today, { lang: 'eng' });
+  eq('bare 6:30 is flagged as evening', items[0] && items[0].start, '18:30');
+  check('bare 6:30 has a note', !!(items[0] && items[0].timeNote));
+  eq('end before start is an error', scanItemError({ kind: 'practice', title: 'Practice', date: '2026-12-08', start: '18:00', end: '16:00' }, 0).length > 0, true);
+})();
+
+/* 9. A worker that arrives after cancel is terminated. Partial save keeps the rejected item. */
+(function () {
+  let terminated = false;
+  let threw = false;
+  try {
+    OCR.guardWorker({ stopped: true, worker: null }, { terminate: function () { terminated = true; } });
+  } catch (err) {
+    threw = err && err.message === 'cancelled';
+  }
+  check('late worker is cancelled', threw && terminated);
+  const items = [
+    { include: true, kind: 'homework', title: 'Keep me', date: '2026-12-08', start: '', end: '' },
+    { include: true, kind: 'homework', title: '', date: '2026-12-08', start: '', end: '' }
+  ];
+  const saved = saveScanItems(items);
+  eq('one scan item saved', saved.saved, 1);
+  eq('blank scan item kept', saved.failed.length, 1);
+  check('saved item is marked', items[0].saved === true && items[1].saved !== true);
+})();
+
+/* 10. Service worker cache cleanup stays inside this app. */
+(function () {
+  const path = '/full-score-test/';
+  check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
+  check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v14::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v14::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v14::/full-score-test/') === 0);
+  check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
+})();
+
+/* 11. A newer revision in storage blocks a blind overwrite. */
+(function () {
+  Store.updateProfile('This tab', 'Soccer');
+  const key = Store.storageKey();
+  const raw = JSON.parse(localStorage.getItem(key));
+  raw.rev = raw.rev + 4;
+  raw.profile.name = 'Other tab';
+  localStorage.setItem(key, JSON.stringify(raw));
+  Store.updateProfile('Should not win', 'Soccer');
+  check('other tab wins the revision check', Store.hasConflict() === true && Store.lastWriteOk() === false);
+  eq('storage still has the other tab', JSON.parse(localStorage.getItem(key)).profile.name, 'Other tab');
+  check('pull loads the other tab', Store.pullExternal() === true);
+  eq('memory matches the other tab', Store.data.profile.name, 'Other tab');
+  check('conflict cleared after pull', Store.hasConflict() === false);
+})();
+
+/* 12. Privacy wording matches the code, and the example is scrubbed. */
+(function () {
+  const privacy = LEGAL_PAGES.privacy.sections.map(function (s) { return s.p.join(' '); }).join('\n');
+  check('parent switch is described as a self check', privacy.indexOf('do not prove who the person is') >= 0);
+  check('google export lists more than name and time', privacy.indexOf('home or away') >= 0 && privacy.indexOf('location') >= 0);
+  check('scrubbing is not a guarantee', privacy.indexOf('tries to remove common personal details') >= 0);
+  check('old guaranteed removal line is gone', privacy.indexOf('takes out anything that looks like') < 0);
+  check('no em dash in privacy', privacy.indexOf('\u2014') < 0 && privacy.indexOf('\u2013') < 0);
+  const scrubbed = SportPrompt.scrub('Study with Jane Smith at MS 358, 123 main street');
+  check('example name is gone', scrubbed.text.indexOf('Jane') < 0 && scrubbed.text.indexOf('Smith') < 0);
+  check('example school number is gone', scrubbed.text.indexOf('358') < 0);
+  check('example street is gone', /123/.test(scrubbed.text) === false && /main street/i.test(scrubbed.text) === false);
+  const kept = SportPrompt.scrub('Explain Boyle Law with a piston');
+  check('school topic is not treated as a person', kept.text.indexOf('Boyle') >= 0);
+})();
+
+/* 13 and 16. Spanish share does not change the page language, and copy selects the preview. */
+(function () {
+  document.documentElement.lang = 'es';
+  Share.applyLang();
+  eq('page language stays English', document.documentElement.lang, 'en');
+  let selected = false;
+  const preview = { focus: function () {}, select: function () { selected = true; } };
+  Share.copy('Hola', preview);
+  check('copy fallback selects the preview', selected === true);
+  const week = Share.build('week');
+  check('spanish build is available', typeof week === 'string' && week.length > 0);
+})();
+
+/* Version bump is the signal testers' phones use. */
+eq('app version', APP_VERSION, '1.3.7');
+
+if (__fails) {
+  console.error(__fails + ' failed, ' + __passed + ' passed');
+  globalThis.__regressionFails = __fails;
+} else {
+  globalThis.__regressionPassed = __passed;
+}

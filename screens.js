@@ -14,6 +14,27 @@ function stopTimer() {
   if (UI.timerId) { clearInterval(UI.timerId); UI.timerId = null; }
 }
 
+/* Drops drafts that belong to the previous dataset. Call after erase or a saved restore. */
+function resetPlannerUi() {
+  stopTimer();
+  UI.weekStart = null;
+  UI.selDay = null;
+  UI.det = { mode: 'home' };
+  UI.reviewDraft = null;
+  UI.reviewKey = '';
+}
+
+/* Subject names are student text, so the map cannot use Object's built-in keys. */
+function groupCasesBySubject(cases) {
+  const bySubject = Object.create(null);
+  (cases || []).forEach(function (c) {
+    if (!c || !c.subject) return;
+    if (!Object.prototype.hasOwnProperty.call(bySubject, c.subject)) bySubject[c.subject] = [];
+    bySubject[c.subject].push(c);
+  });
+  return bySubject;
+}
+
 /* ---------- Shared rows ---------- */
 
 function taskRow(t, today) {
@@ -185,18 +206,18 @@ function renderWeek(root) {
   if (nGames) parts.push(plural(nGames, 'game'));
   if (nOther) parts.push(plural(nOther, 'other event'));
 
-  function go(weeks) {
+  function go(weeks, focusKey) {
     UI.weekStart = Dates.add(UI.weekStart, weeks * 7);
     UI.selDay = Dates.add(UI.selDay, weeks * 7);
-    App.refresh();
+    App.refresh(false, focusKey);
   }
 
   root.appendChild(h('div', { class: 'week-head' },
-    h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Previous week', onclick: function () { go(-1); } }, icon('left')),
+    h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Previous week', 'data-k': 'week-prev', onclick: function () { go(-1, 'week-prev'); } }, icon('left')),
     h('div', { class: 'week-title' },
       h('h2', null, 'Week of ' + Dates.short(start)),
       h('p', null, parts.length ? parts.join(', ') : 'This is your week calendar. Nothing planned yet.')),
-    h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', onclick: function () { go(1); } }, icon('right'))));
+    h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', 'data-k': 'week-next', onclick: function () { go(1, 'week-next'); } }, icon('right'))));
 
   root.appendChild(shareWeekButton());
 
@@ -209,13 +230,14 @@ function renderWeek(root) {
       'aria-pressed': d === UI.selDay ? 'true' : 'false',
       'aria-current': d === today ? 'date' : null,
       'aria-label': Dates.long(d) + (d === today ? ', today' : '') + ', ' + plural(count, 'item'),
-      onclick: function () { UI.selDay = d; App.refresh(); }
+      'data-k': 'day-' + d,
+      onclick: function () { UI.selDay = d; App.refresh(false, 'day-' + d); }
     }, h('span', { class: 'dl', 'data-d': Dates.DAYS[i].charAt(0), 'aria-hidden': 'true' }), h('span', { class: 'dn' }, String(Dates.parse(d).getDate())), h('span', { class: 'dots' }, dots));
   })));
 
   if (start !== Dates.monday(today)) {
     root.appendChild(h('div', { class: 'center-row' },
-      h('button', { class: 'btn btn-secondary slim', type: 'button', onclick: function () { UI.weekStart = Dates.monday(today); UI.selDay = today; App.refresh(); } }, 'This week')));
+      h('button', { class: 'btn btn-secondary slim', type: 'button', 'data-k': 'week-today', onclick: function () { UI.weekStart = Dates.monday(today); UI.selDay = today; App.refresh(false, 'week-today'); } }, 'This week')));
   }
 
   const sel = UI.selDay;
@@ -238,6 +260,7 @@ function renderWeek(root) {
       h('p', { class: 'block-note' }, googleFirst
         ? 'Google Calendar adds one event at a time. Tap each item you want to add.'
         : 'Tap an item to add it to Apple Calendar or another calendar app. Google Calendar is there too.'),
+      h('p', { class: 'small-note' }, CAL_COPY_NOTE),
       h('div', { class: 'cal-add-list' }, calItems.map(function (it) {
         return h('div', { class: 'cal-add-item' },
           h('p', { class: 'row-title' }, it.title),
@@ -291,11 +314,7 @@ function patternCard() {
   else if (st.lowPct <= -10) sentence = 'You usually guess about ' + Math.abs(st.lowPct) + ' percent high. You leave room, which is smart. Try trimming a few minutes.';
   else sentence = 'Your guesses are close to your real times. Keep guessing first.';
 
-  const bySubject = {};
-  cases.forEach(function (c) {
-    if (!c.subject) return;
-    (bySubject[c.subject] = bySubject[c.subject] || []).push(c);
-  });
+  const bySubject = groupCasesBySubject(cases);
   const subjects = Object.keys(bySubject).filter(function (k) { return bySubject[k].length >= 2; });
   let max = 1;
   const rows = subjects.map(function (k) {
@@ -377,7 +396,7 @@ function renderDetectiveGuess(root) {
     h('h2', { class: 'detail-title' }, d.title),
     h('p', { class: 'sheet-text' }, d.minutes ? 'How long will it take? Keep your guess or change it.' : 'How long will it take? Make your guess.'),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Guess in minutes' }, EST_CHIPS.map(function (m) {
-      return chip(m + ' min', d.minutes === m && !d.custom, function () { d.minutes = m; d.custom = ''; App.refresh(); }, 'g-' + m);
+      return chip(m + ' min', d.minutes === m && !d.custom, function () { d.minutes = m; d.custom = ''; App.refresh(false, 'g-' + m); }, 'g-' + m);
     })),
     field('Or type your own guess (minutes)', h('input', {
       class: 'input', type: 'number', inputmode: 'numeric', min: 1, max: Store.LIMITS.minutes, value: d.custom,
@@ -503,8 +522,8 @@ function renderResult(root) {
     h('p', { class: 'sheet-text' }, body),
     field(noteLabel, h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.note, autocomplete: 'off', oninput: function (e) { d.note = e.target.value; } })),
     d.taskId ? h('button', {
-      class: 'switch' + (d.markDone ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': d.markDone ? 'true' : 'false',
-      onclick: function () { d.markDone = !d.markDone; App.refresh(); }
+      class: 'switch' + (d.markDone ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': d.markDone ? 'true' : 'false', 'data-k': 'mark-done',
+      onclick: function () { d.markDone = !d.markDone; App.refresh(false, 'mark-done'); }
     }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Mark homework as done')) : null,
     h('button', {
       class: 'btn btn-primary', type: 'button', onclick: function () {
@@ -512,7 +531,7 @@ function renderResult(root) {
         if (d.taskId && d.markDone) Store.setTaskDone(d.taskId, true);
         UI.det = { mode: 'home' };
         App.refresh();
-        toast('Case saved. Nice work.');
+        toastIfSaved('Case saved. Nice work.');
       }
     }, 'Save this case')));
 }
@@ -531,7 +550,7 @@ function moodBalls(value, onPick) {
   for (let i = 1; i <= 5; i++) {
     wrap.appendChild(h('button', {
       class: 'mood' + (i <= value ? ' on' : ''), type: 'button', 'aria-pressed': i === value ? 'true' : 'false',
-      'aria-label': i + ' of 5' + (i === 1 ? ', rough' : i === 5 ? ', great' : ''), onclick: function () { onPick(i); }
+      'aria-label': i + ' of 5' + (i === 1 ? ', rough' : i === 5 ? ', great' : ''), 'data-k': 'mood-' + i, onclick: function () { onPick(i); }
     }, icon('ball', 30), h('span', { class: 'mood-num', 'aria-hidden': 'true' }, String(i))));
   }
   return wrap;
@@ -580,6 +599,8 @@ function renderReview(root) {
     moodBox.appendChild(moodBalls(draft.mood, function (i) {
       draft.mood = i;
       drawMood();
+      const el = moodBox.querySelector('[data-k="mood-' + i + '"]');
+      if (el) el.focus();
     }));
   };
   drawMood();
@@ -592,9 +613,10 @@ function renderReview(root) {
     moodBox,
     h('button', {
       class: 'btn btn-primary', type: 'button', onclick: function () {
-        Store.saveReview(key, draft);
+        const savedReview = Store.saveReview(key, draft);
         App.refresh();
-        toast(Store.data.reviews[key] ? 'Review saved. Nice film study.' : 'Could not save.');
+        if (!savedReview) toast('Could not save.');
+        else toastIfSaved('Review saved. Nice film study.');
       }
     }, Store.data.reviews[key] ? 'Update my review' : 'Save my review')));
 

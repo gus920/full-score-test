@@ -83,7 +83,9 @@ const Store = (function () {
   const SCHEMA = 1;
   const MARKER = 'full-score';
   const OLD_MARKERS = ['gus-game-plan'];
-  const MAX_BACKUP_BYTES = 1048576;
+  /* Big enough for every list the app allows, including long notes in several languages.
+     Export and restore both use this same byte count. 64 MiB. */
+  const MAX_BACKUP_BYTES = 64 * 1048576;
   const LIMITS = { title: 120, name: 40, note: 1000, short: 60, tasks: 3000, events: 3000, cases: 3000, reviews: 300, skips: 400, minutes: 1440 };
   const DEMO = new URLSearchParams(location.search).get('demo') === '1' && isPrivateHost(location.hostname);
   const KEY = DEMO ? 'gusgameplan.demo' : 'gusgameplan';
@@ -101,6 +103,10 @@ const Store = (function () {
   let saveWarned = false;
   let onSaveError = null;
   let recovered = false;
+  let loadedRev = null;
+  let conflict = false;
+  let stale = false;
+  let lastWriteOk = true;
 
   function defaults() {
     return {
@@ -259,7 +265,7 @@ const Store = (function () {
 
   function cleanList(list, cap, cleaner) {
     const out = [];
-    const seen = {};
+    const seen = Object.create(null);
     if (!Array.isArray(list)) return out;
     for (let i = 0; i < list.length && out.length < cap; i++) {
       const item = cleaner(list[i]);
@@ -320,9 +326,42 @@ const Store = (function () {
   }
 
   /* Storage. Every call is wrapped so a blocked or full browser never breaks the app. */
-  function writeNow() {
+  function byteLength(text) {
+    if (typeof text !== 'string') return 0;
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text).length;
+    return text.length;
+  }
+
+  /* null: nothing stored. number: the revision. 'blocked' or 'unreadable' otherwise. */
+  function readStoredRev() {
+    let text;
+    try {
+      text = localStorage.getItem(KEY);
+    } catch (err) {
+      return 'blocked';
+    }
+    if (text === null) return null;
+    try {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'unreadable';
+      return Number.isInteger(parsed.rev) && parsed.rev >= 0 ? parsed.rev : 0;
+    } catch (err) {
+      return 'unreadable';
+    }
+  }
+
+  /* force overwrites another tab or an unreadable copy. Otherwise a newer revision wins. */
+  function writeNow(force) {
+    const remoteRev = readStoredRev();
+    if (remoteRev === 'blocked') return false;
+    if (!force && (remoteRev === 'unreadable' || (typeof remoteRev === 'number' && loadedRev !== null && remoteRev !== loadedRev))) {
+      return 'conflict';
+    }
+    const base = typeof remoteRev === 'number' ? remoteRev : (typeof loadedRev === 'number' ? loadedRev : 0);
+    data.rev = base + 1;
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
+      loadedRev = data.rev;
       return true;
     } catch (err) {
       return false;
@@ -337,11 +376,22 @@ const Store = (function () {
   }
 
   function save() {
-    if (memoryOnly) return;
-    if (!writeNow()) {
-      memoryOnly = true;
-      warnOnce();
+    const result = writeNow(false);
+    if (result === true) {
+      memoryOnly = false;
+      conflict = false;
+      lastWriteOk = true;
+      return true;
     }
+    lastWriteOk = false;
+    if (result === 'conflict') {
+      conflict = true;
+      if (onSaveError) onSaveError('conflict');
+      return false;
+    }
+    memoryOnly = true;
+    warnOnce();
+    return false;
   }
 
   function keepCorruptCopy(text) {
@@ -359,17 +409,50 @@ const Store = (function () {
       return null;
     }
     if (!text) return null;
-    let clean = null;
+    let parsed = null;
     try {
-      clean = normalize(JSON.parse(text), false);
+      parsed = JSON.parse(text);
     } catch (err) {
-      clean = null;
+      parsed = null;
     }
+    const clean = parsed ? normalize(parsed, false) : null;
     if (!clean) {
       recovered = true;
       keepCorruptCopy(text);
+      return null;
     }
+    const rev = Number.isInteger(parsed.rev) && parsed.rev >= 0 ? parsed.rev : 0;
+    clean.rev = rev;
+    loadedRev = rev;
     return clean;
+  }
+
+  function pullExternal() {
+    if (memoryOnly) return false;
+    let text = null;
+    try {
+      text = localStorage.getItem(KEY);
+    } catch (err) {
+      return false;
+    }
+    if (!text) return false;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      return false;
+    }
+    const clean = normalize(parsed, false);
+    if (!clean) return false;
+    const rev = Number.isInteger(parsed.rev) && parsed.rev >= 0 ? parsed.rev : 0;
+    if (rev === loadedRev) return false;
+    data = clean;
+    data.rev = rev;
+    loadedRev = rev;
+    conflict = false;
+    stale = false;
+    lastWriteOk = true;
+    return true;
   }
 
   function seedDemo() {
@@ -450,15 +533,77 @@ const Store = (function () {
     MAX_BACKUP_BYTES: MAX_BACKUP_BYTES,
     init(errorCallback) {
       onSaveError = errorCallback;
-      data = DEMO ? seedDemo() : (read() || defaults());
-      if (memoryOnly) warnOnce();
-      else save();
+      if (DEMO) {
+        data = seedDemo();
+        loadedRev = null;
+        if (writeNow(true) !== true) {
+          memoryOnly = true;
+          lastWriteOk = false;
+          warnOnce();
+        }
+        return data;
+      }
+      const existing = read();
+      if (existing) {
+        data = existing;
+        if (memoryOnly) {
+          lastWriteOk = false;
+          warnOnce();
+        } else {
+          /* Rewrite the same text so a blocked browser is noticed without changing the revision. */
+          try {
+            localStorage.setItem(KEY, localStorage.getItem(KEY));
+          } catch (err) {
+            memoryOnly = true;
+            lastWriteOk = false;
+            warnOnce();
+          }
+        }
+      } else {
+        data = defaults();
+        loadedRev = null;
+        if (memoryOnly) {
+          lastWriteOk = false;
+          warnOnce();
+        } else if (writeNow(!!recovered) !== true) {
+          memoryOnly = true;
+          lastWriteOk = false;
+          warnOnce();
+        }
+      }
       if (recovered && onSaveError) onSaveError('recovered');
       return data;
     },
     get data() { return data; },
     uid: uid,
     save: save,
+    memoryOnly() { return memoryOnly; },
+    lastWriteOk() { return lastWriteOk; },
+    hasConflict() { return conflict; },
+    isStale() { return stale; },
+    markStale() { stale = true; },
+    storageKey() { return KEY; },
+    bytes: byteLength,
+    pullExternal: pullExternal,
+    remoteNewer() {
+      if (memoryOnly) return false;
+      const rev = readStoredRev();
+      return typeof rev === 'number' && loadedRev !== null && rev !== loadedRev;
+    },
+    keepMine() {
+      const result = writeNow(true);
+      if (result === true) {
+        memoryOnly = false;
+        conflict = false;
+        stale = false;
+        lastWriteOk = true;
+        return true;
+      }
+      memoryOnly = true;
+      lastWriteOk = false;
+      warnOnce();
+      return false;
+    },
 
     updateProfile(name, sports) {
       data.profile.name = str(name, LIMITS.name);
@@ -589,13 +734,17 @@ const Store = (function () {
     /* backup, restore, erase */
     exportJson() {
       const out = { app: MARKER };
-      Object.keys(data).forEach(function (k) { out[k] = data[k]; });
+      Object.keys(data).forEach(function (k) {
+        if (k === 'rev') return;
+        out[k] = data[k];
+      });
       out.activeCase = null;
       return JSON.stringify(out, null, 2);
     },
-    /* Returns {ok: true, data} or {ok: false, reason}. The text is only ever parsed as data. */
+    /* Returns {ok: true, data} or {ok: false, reason}. The text is only ever parsed as data.
+       Size is UTF-8 bytes, the same number a file picker reports. */
     parseBackup(text) {
-      if (typeof text !== 'string' || text.length > MAX_BACKUP_BYTES) return { ok: false, reason: 'size' };
+      if (typeof text !== 'string' || byteLength(text) > MAX_BACKUP_BYTES) return { ok: false, reason: 'size' };
       let raw;
       try { raw = JSON.parse(text); } catch (err) { return { ok: false, reason: 'format' }; }
       if (raw && typeof raw === 'object' && Number.isInteger(own(raw, 'schema')) && own(raw, 'schema') > SCHEMA) return { ok: false, reason: 'newer' };
@@ -603,26 +752,61 @@ const Store = (function () {
       return clean ? { ok: true, data: clean } : { ok: false, reason: 'format' };
     },
     summarize: summarize,
-    /* All or nothing. If the browser cannot save it, the old data stays exactly as it was. */
+    /* All or nothing. Success means the browser stored the new copy. */
     replaceAll(clean) {
       const previous = data;
+      const previousRev = loadedRev;
+      const previousMemory = memoryOnly;
+      const previousConflict = conflict;
       data = clean;
       data.profile.welcomed = true;
       data.activeCase = null;
-      if (!memoryOnly && !writeNow()) {
+      const result = writeNow(false);
+      if (result !== true) {
         data = previous;
+        loadedRev = previousRev;
+        memoryOnly = previousMemory;
+        conflict = result === 'conflict' ? true : previousConflict;
+        lastWriteOk = false;
+        if (result === 'conflict') {
+          if (onSaveError) onSaveError('conflict');
+        } else {
+          memoryOnly = true;
+          warnOnce();
+        }
         return false;
       }
+      memoryOnly = false;
+      conflict = false;
+      stale = false;
+      lastWriteOk = true;
       return true;
     },
+    /* True only when the old copy was removed from browser storage. */
     eraseAll() {
-      data = defaults();
-      memoryOnly = false;
       try {
         localStorage.removeItem(KEY);
         localStorage.removeItem(BACKUP_KEY);
-      } catch (err) { /* nothing to remove */ }
-      save();
+      } catch (err) {
+        memoryOnly = true;
+        lastWriteOk = false;
+        warnOnce();
+        return false;
+      }
+      data = defaults();
+      loadedRev = null;
+      conflict = false;
+      stale = false;
+      const result = writeNow(true);
+      if (result === true) {
+        memoryOnly = false;
+        lastWriteOk = true;
+      } else {
+        memoryOnly = true;
+        lastWriteOk = false;
+        warnOnce();
+      }
+      return true;
     }
   };
 })();

@@ -29,6 +29,18 @@ const Cal = (function () {
   function minutesOf(t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); }
   function timeOf(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 
+  /* A missing end is one hour later, including after midnight. */
+  function timedEnd(date, start, end) {
+    const startMin = minutesOf(start);
+    let endMin = end ? minutesOf(end) : startMin + 60;
+    let endDate = date;
+    if (endMin >= 24 * 60) {
+      endMin -= 24 * 60;
+      endDate = Dates.add(date, 1);
+    }
+    return { date: endDate, time: timeOf(endMin) };
+  }
+
   function stampUtc(d) {
     return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
       pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
@@ -104,13 +116,15 @@ const Cal = (function () {
     const extra = [];
     if (e.sport) extra.push(e.sport);
     if (e.type === 'game') extra.push(e.home === 'home' ? 'Home' : 'Away');
+    const span = e.start ? timedEnd(date, e.start, e.end) : null;
     const entry = {
       uid: 'event-' + e.id + (every ? '' : '-' + compactDate(date)) + '@full-score',
       title: e.title,
       date: date,
       allDay: !e.start,
       start: e.start,
-      end: e.end || (e.start ? timeOf(Math.min(minutesOf(e.start) + 60, 23 * 60 + 59)) : ''),
+      end: span ? span.time : '',
+      endDate: span ? span.date : '',
       details: (extra.length ? extra.join(', ') + '. ' : '') + 'From Full Score.',
       location: e.location || '',
       rrule: every ? 'FREQ=WEEKLY;BYDAY=' + e.days.slice().sort().map(function (d) { return DAY_CODES[d]; }).join(',') : '',
@@ -149,7 +163,7 @@ const Cal = (function () {
     } else {
       /* Floating local time: the phone shows it at this clock time in its own time zone. */
       lines.push('DTSTART:' + compactDate(entry.date) + 'T' + compactTime(entry.start));
-      lines.push('DTEND:' + compactDate(entry.date) + 'T' + compactTime(entry.end));
+      lines.push('DTEND:' + compactDate(entry.endDate || entry.date) + 'T' + compactTime(entry.end));
     }
     if (entry.rrule) lines.push('RRULE:' + entry.rrule);
     entry.exdates.forEach(function (d) {
@@ -173,17 +187,26 @@ const Cal = (function () {
     return 'full-score-' + slug + '-' + entry.date + '.ics';
   }
 
-  /* The only Google address the app builds. Fixed host and path, every value URL encoded. */
+  /* The only Google address the app builds. Fixed host and path. URLSearchParams encodes apostrophes. */
   const GOOGLE_BASE = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
   function googleLink(item) {
     const entry = entryFor(item);
     const dates = entry.allDay
       ? compactDate(entry.date) + '/' + compactDate(Dates.add(entry.date, 1))
-      : compactDate(entry.date) + 'T' + compactTime(entry.start) + '/' + compactDate(entry.date) + 'T' + compactTime(entry.end);
-    let url = GOOGLE_BASE + '&text=' + encodeURIComponent(entry.title) + '&dates=' + dates + '&details=' + encodeURIComponent(entry.details);
-    if (entry.location) url += '&location=' + encodeURIComponent(entry.location);
-    if (entry.rrule) url += '&recur=' + encodeURIComponent('RRULE:' + entry.rrule);
-    return url;
+      : compactDate(entry.date) + 'T' + compactTime(entry.start) + '/' + compactDate(entry.endDate || entry.date) + 'T' + compactTime(entry.end);
+    let details = entry.details;
+    /* Google template links cannot take skipped dates. Name them in the details instead. */
+    if (entry.exdates.length) {
+      details += ' Skipped days: ' + entry.exdates.map(function (d) { return Dates.short(d); }).join(', ') + '. Google Calendar will not remove those days. Delete them in Google if you need to.';
+    }
+    const params = new URLSearchParams();
+    params.set('action', 'TEMPLATE');
+    params.set('text', entry.title);
+    params.set('dates', dates);
+    params.set('details', details);
+    if (entry.location) params.set('location', entry.location);
+    if (entry.rrule) params.set('recur', 'RRULE:' + entry.rrule);
+    return 'https://calendar.google.com/calendar/render?' + params.toString();
   }
 
   function isIos() {
@@ -231,8 +254,14 @@ const Cal = (function () {
   };
 })();
 
+const CAL_COPY_NOTE = 'This adds a new copy in your phone calendar. It does not change a copy you already added. If you edit, skip, or delete the plan here, change that copy in your calendar too.';
+
 function preferGoogleCalendar() {
   return Store.calendarPref() !== 'apple';
+}
+
+function eventNeedsCalendarChoice(item) {
+  return !!(item && item.kind === 'event' && item.event && item.event.repeat);
 }
 
 function googleCalendarLink(item) {
@@ -258,6 +287,15 @@ function appleCalendarButton(item, primary) {
 }
 
 function calendarActionButtons(item) {
+  /* Repeating plans ask "every week" or "just this day" before Google or Apple, so both get the same choice. */
+  if (eventNeedsCalendarChoice(item)) {
+    return [h('button', {
+      class: 'btn btn-secondary',
+      type: 'button',
+      'data-k': 'cal-choose',
+      onclick: function () { openCalendarSheet({ kind: 'event', event: item.event, day: item.day }); }
+    }, icon('calendar', 22), 'Add to my calendar')];
+  }
   const googleFirst = preferGoogleCalendar();
   const g = googleCalendarLink({ kind: item.kind, task: item.task, event: item.event, day: item.day, every: item.every, primary: googleFirst });
   const a = appleCalendarButton(item, !googleFirst);
@@ -276,9 +314,13 @@ function openCalendarSheet(item) {
         const entry = Cal.entryFor(full);
         const alerts = Cal.alertsFor(entry);
         if (!s.alert || !alerts.some(function (a) { return a.id === s.alert; })) s.alert = entry.allDay ? 'night' : 'm30';
-        const when = entry.allDay ? Dates.long(entry.date) : Dates.long(entry.date) + ', ' + Dates.range(entry.start, entry.end);
+        let when = entry.allDay ? Dates.long(entry.date) : Dates.long(entry.date) + ', ' + Dates.range(entry.start, entry.end);
+        if (!entry.allDay && entry.endDate && entry.endDate !== entry.date) when += ' (ends the next day)';
         body.appendChild(h('h3', { class: 'detail-title' }, entry.title));
         body.appendChild(h('p', { class: 'sheet-text' }, s.every ? 'Every ' + item.event.days.slice().sort().map(function (i) { return Dates.DAYS_LONG[i]; }).join(', ') + ', starting ' + when + '.' : when + '.'));
+        if (s.every && entry.exdates.length) {
+          body.appendChild(h('p', { class: 'small-note' }, 'The Apple Calendar file leaves out days you skipped. A Google Calendar link cannot do that, so those days are written in the event details.'));
+        }
         if (item.kind === 'event' && item.event.repeat) {
           body.appendChild(chipGroup('Which ones?', [
             chip('Every week', s.every, function () { s.every = true; draw('cal-every'); }, 'cal-every'),
@@ -317,6 +359,7 @@ function openCalendarSheet(item) {
           body.appendChild(h('p', { class: 'sheet-text' }, 'Your phone saves a calendar file. Open it and tap Add. The reminder comes with it.'));
         }
         body.appendChild(h('p', { class: 'small-note' }, 'The reminder choices above go with the Apple Calendar file. Google Calendar uses your usual Google alerts. You can change the default in Settings.'));
+        body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
         if (focusKey) {
           const el = body.querySelector('[data-k="' + focusKey + '"]');
           if (el) el.focus();

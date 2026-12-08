@@ -2,7 +2,7 @@
 /* Privacy Policy, Terms of Use and About. Plain data: each page is a list of sections,
    each section has a heading and short paragraphs. Pages are built with the safe DOM helpers. */
 
-const LEGAL_UPDATED = 'December 6, 2026';
+const LEGAL_UPDATED = 'December 8, 2026';
 
 function antiScamLine() {
   return APP_SHORT_NAME + ' never asks for your password, payment, or personal info. The only official site is gusexperience.org.';
@@ -22,8 +22,9 @@ const LEGAL_PAGES = {
         'The app also keeps a copy of its own files on your phone so it can open with no internet.'
       ] },
       { h: 'Children and families', p: [
-        'This app is made for students. It works without collecting personal information from anyone. Nothing is sent to us, so we do not collect personal information from children under 13 (COPPA).',
-        'Parents and guardians can see and erase everything at any time. Open Settings and tap Erase everything. You can also clear the site data in the browser or delete the app from the home screen.',
+        'This app is made for students. It does not ask for an account, and it does not send what you type to us.',
+        'The parent switch and the 13 or older box are checks someone taps on this phone. They do not prove who the person is or how old they are.',
+        'Parents and guardians can erase everything at any time. Open Settings and tap Erase everything. You can also clear the site data in the browser or delete the app from the home screen.',
         'If you are under 18, please use the app with a parent or guardian\'s OK.'
       ] },
       { h: 'The name field', p: [
@@ -36,15 +37,16 @@ const LEGAL_PAGES = {
       ] },
       { h: 'Calendar files and Google Calendar', p: [
         'Add to my calendar opens Google Calendar with the event filled in, unless you pick Apple Calendar or another app in Settings. We never see it.',
-        'The Google Calendar link is optional. If you tap it, Google gets the name and time of that one item. Google has its own privacy policy.'
+        'The Google Calendar link is optional. If you tap it, Google can receive the title, the day, the start and end time, the subject, the sport, home or away, the location, a short note that it came from Full Score, and the weekly repeat if you add every week. If some days were skipped, those dates may be in the note. Google has its own privacy policy.',
+        'A copy already in your phone calendar does not change when you edit or delete the plan here. Change that copy in the calendar too.'
       ] },
       { h: 'Share my week with a parent', p: [
-        'Share my week with a parent writes a short summary on your phone. It leaves the phone only if you choose to send or copy it. We never see it.',
-        'The summary can include your first name if you typed one, plus homework, tests and practices you added. It does not include your last name or any other personal details from Settings.'
+        'Share my week writes a short summary on your phone. It leaves the phone only if you choose to share, copy, or text it. The app you send it with then gets the message. We never see it.',
+        'The summary can include your first name if you typed one, plus dates, titles, whether homework is done, the sport, and times. It does not include homework notes, the location field, reviews, or Time Detective cases. Titles and sport names are included as you typed them, so leave private details out of those.'
       ] },
       { h: 'Make it my sport', p: [
-        'This is off until a parent or guardian turns it on in Settings, and it is only for ages 13 and up.',
-        'It writes a study question that you can copy. The app never sends it anywhere. It takes out anything that looks like a name, email, phone number, address or link before you copy it.',
+        'This stays off until someone turns it on in Settings, and the screen asks the student to say they are 13 or older. Those are checks on this phone. The app cannot verify a parent or an age.',
+        'It writes a study question that you can copy. The app never sends it anywhere. It tries to remove common personal details, such as emails, phone numbers, street addresses, school numbers, and some names. It can miss some. Read the question before you copy it, and do not paste a raw schedule.',
         'If you paste it into an AI chatbot like ChatGPT or Gemini, that company gets what you paste. Those services have their own privacy policies, terms and age rules. Follow your school\'s rules about AI.'
       ] },
       { h: 'Backups', p: [

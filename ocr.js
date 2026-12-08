@@ -44,11 +44,23 @@ const OCR = (function () {
     }).catch(function () { return file; });
   }
 
-  /* lang: 'eng', 'spa' or 'eng+spa'. onProgress(0 to 1, words). Resolves the text, cleaned. */
+  /* If the sheet closed before the worker existed, stop it as soon as it arrives. */
+  function guardWorker(job, worker) {
+    job.worker = worker;
+    if (job.stopped) {
+      try { if (worker && worker.terminate) worker.terminate(); } catch (e) { /* already gone */ }
+      job.worker = null;
+      throw new Error('cancelled');
+    }
+    return worker;
+  }
+
+  /* lang: 'eng', 'spa' or 'eng+spa'. onProgress(0 to 1, words). Resolves the text, cleaned.
+     Call promise.cancel() when the sheet closes. */
   const STALL_MS = 45000;
   function read(file, lang, onProgress) {
     const langs = lang === 'spa' ? 'spa' : lang === 'eng+spa' ? 'eng+spa' : 'eng';
-    let worker = null;
+    const job = { stopped: false, worker: null };
     let timer = null;
     let failStall = null;
     /* If the reader stops moving (blocked download, phone out of memory), give up cleanly instead of spinning. */
@@ -59,8 +71,21 @@ const OCR = (function () {
       timer = setTimeout(function () { failStall(new Error('stalled')); }, STALL_MS);
     };
     poke();
-    const progress = function (p, words) { poke(); if (onProgress) onProgress(p, words); };
+    const progress = function (p, words) {
+      if (job.stopped) return;
+      poke();
+      if (onProgress) onProgress(p, words);
+    };
+    const stop = function () {
+      job.stopped = true;
+      clearTimeout(timer);
+      if (job.worker) {
+        try { job.worker.terminate(); } catch (e) { /* already gone */ }
+        job.worker = null;
+      }
+    };
     const work = loadLibrary().then(function (T) {
+      if (job.stopped) throw new Error('cancelled');
       progress(0.05, 'Getting the photo reader ready');
       return T.createWorker(langs, 1, {
         workerPath: abs(BASE + 'worker.min.js'),
@@ -69,28 +94,32 @@ const OCR = (function () {
         workerBlobURL: false,
         cacheMethod: 'none',
         gzip: true,
-        errorHandler: function (e) { failStall(e instanceof Error ? e : new Error('reader')); },
+        errorHandler: function (e) { if (!job.stopped) failStall(e instanceof Error ? e : new Error('reader')); },
         logger: function (m) {
-          if (!m || typeof m.progress !== 'number') return;
+          if (job.stopped || !m || typeof m.progress !== 'number') return;
           if (m.status === 'recognizing text') progress(0.4 + m.progress * 0.6, 'Reading your photo');
           else progress(0.05 + m.progress * 0.3, 'Getting the photo reader ready');
         }
       });
     }).then(function (w) {
-      worker = w;
+      guardWorker(job, w);
       return prepare(file);
     }).then(function (img) {
+      if (job.stopped || !job.worker) throw new Error('cancelled');
       poke();
-      return worker.recognize(img);
+      return job.worker.recognize(img);
     }).then(function (result) {
+      if (job.stopped) throw new Error('cancelled');
       return cleanText(result && result.data ? result.data.text : '');
     });
-    const stop = function () {
-      clearTimeout(timer);
-      if (worker) { try { worker.terminate(); } catch (e) { /* already gone */ } }
-      worker = null;
+    work.catch(function () { /* The race below owns the result. A late rejection must not surface as an uncaught error. */ });
+    const promise = Promise.race([work, stall]).then(function (text) { stop(); return text; }, function (err) { stop(); throw err; });
+    promise.cancel = function () {
+      if (job.stopped) return;
+      stop();
+      failStall(new Error('cancelled'));
     };
-    return Promise.race([work, stall]).then(function (text) { stop(); return text; }, function (err) { stop(); throw err; });
+    return promise;
   }
 
   function cleanText(t) {
@@ -153,27 +182,61 @@ const OCR = (function () {
     return best;
   }
 
-  /* Returns {date, rest} where rest is the line with the date words taken out. */
-  function findDate(line, today) {
+  /* English photos are month/day. Spanish photos are day/month. Ambiguous numbers are flagged either way. */
+  function dateOrder(line, lang) {
+    if (lang === 'spa') return 'dmy';
+    if (lang === 'eng') return 'mdy';
+    const p = plain(line);
+    if (/\b(de|practica|tarea|examen|prueba|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana)\b/.test(p)) return 'dmy';
+    return 'mdy';
+  }
+
+  function numericChoice(a, b, year, today, order) {
+    const asMdy = withYear(a, b, today, year);
+    const asDmy = withYear(b, a, today, year);
+    const mdyOk = a >= 1 && a <= 12 && b >= 1 && b <= 31 && !!asMdy;
+    const dmyOk = b >= 1 && b <= 12 && a >= 1 && a <= 31 && !!asDmy;
+    if (mdyOk && !dmyOk) return { date: asMdy, note: '' };
+    if (dmyOk && !mdyOk) return { date: asDmy, note: '' };
+    if (!mdyOk && !dmyOk) return { date: '', note: '' };
+    const chosen = order === 'dmy' ? asDmy : asMdy;
+    const other = order === 'dmy' ? asMdy : asDmy;
+    if (!other || chosen === other) return { date: chosen, note: '' };
+    return {
+      date: chosen,
+      note: 'This date is unclear. I used ' + Dates.long(chosen) + '. It could also be ' + Dates.long(other) + '. Please check it.'
+    };
+  }
+
+  /* Returns {date, rest, note} where rest is the line with the date words taken out. */
+  function findDate(line, today, lang) {
+    const order = dateOrder(line, lang);
     /* 12/8, 12/8/26, or 12.8.2026. A lone "4.2" is a worksheet number, not a date. */
     let m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(line) || /\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b/.exec(line);
     if (m) {
-      const d = withYear(Number(m[1]), Number(m[2]), today, m[3] ? Number(m[3]) : 0);
-      if (d) return { date: d, rest: line.replace(m[0], ' ') };
+      const picked = numericChoice(Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : 0, today, order);
+      if (picked.date) return { date: picked.date, rest: line.replace(m[0], ' '), note: picked.note };
     }
     const p = plain(line);
     m = /\b([a-z]{3,10})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s*(\d{4}))?/.exec(p);
     if (m && MONTHS[m[1]]) {
       const d = withYear(MONTHS[m[1]], Number(m[2]), today, m[3] ? Number(m[3]) : 0);
-      if (d) return { date: d, rest: cut(line, m.index, m[0].length) };
+      if (d) return { date: d, rest: cut(line, m.index, m[0].length), note: '' };
     }
-    m = /\b(\d{1,2})\s+(?:de\s+)?([a-z]{3,10})\b/.exec(p);
+    /* "8 de diciembre de 2027" keeps the written year. Do not fall back to a closer year. */
+    m = /\b(\d{1,2})\s+de\s+([a-z]{3,10})(?:\s+de\s+(\d{2,4}))?\b/.exec(p);
     if (m && MONTHS[m[2]]) {
-      const d = withYear(MONTHS[m[2]], Number(m[1]), today, 0);
-      if (d) return { date: d, rest: cut(line, m.index, m[0].length) };
+      const d = withYear(MONTHS[m[2]], Number(m[1]), today, m[3] ? Number(m[3]) : 0);
+      if (d) return { date: d, rest: cut(line, m.index, m[0].length), note: '' };
+      return { date: '', rest: line, note: '' };
+    }
+    m = /\b(\d{1,2})\s+([a-z]{3,10})(?:\s+(\d{4}))?\b/.exec(p);
+    if (m && MONTHS[m[2]]) {
+      const d = withYear(MONTHS[m[2]], Number(m[1]), today, m[3] ? Number(m[3]) : 0);
+      if (d) return { date: d, rest: cut(line, m.index, m[0].length), note: '' };
     }
     m = /\b(today|tonight|hoy|tomorrow|manana)\b/.exec(p);
-    if (m) return { date: m[1] === 'tomorrow' || m[1] === 'manana' ? Dates.add(today, 1) : today, rest: cut(line, m.index, m[0].length) };
+    if (m) return { date: m[1] === 'tomorrow' || m[1] === 'manana' ? Dates.add(today, 1) : today, rest: cut(line, m.index, m[0].length), note: '' };
     const words = p.split(/[^a-z]+/);
     for (let i = 0; i < words.length; i++) {
       if (Object.prototype.hasOwnProperty.call(WEEKDAYS, words[i])) {
@@ -181,10 +244,10 @@ const OCR = (function () {
         const ahead = (want - Dates.weekday(today) + 7) % 7;
         const re = new RegExp('\\b' + words[i] + '\\b\\.?');
         const hit = re.exec(p);
-        return { date: Dates.add(today, ahead), rest: hit ? cut(line, hit.index, hit[0].length) : line };
+        return { date: Dates.add(today, ahead), rest: hit ? cut(line, hit.index, hit[0].length) : line, note: '' };
       }
     }
-    return { date: '', rest: line };
+    return { date: '', rest: line, note: '' };
   }
 
   /* Same length after accent folding is not guaranteed, so cut by matching the plain copy. */
@@ -193,17 +256,27 @@ const OCR = (function () {
     return line;
   }
 
-  function to24(hour, min, suffix) {
+  /* A leading zero, like 06:30, stays in 24 hour time. A bare 1 to 6 is guessed as evening and flagged. */
+  function to24(hour, min, suffix, rawHour) {
     let h = hour;
+    let inferred = false;
     if (suffix) {
       const pm = suffix[0] === 'p';
       if (h === 12) h = pm ? 12 : 0;
-      else if (pm) h += 12;
+      else if (pm && h < 12) h += 12;
+    } else if (typeof rawHour === 'string' && rawHour.length >= 2 && rawHour.charAt(0) === '0') {
+      inferred = false;
     } else if (h >= 1 && h <= 6) {
-      h += 12; /* After school times are written without PM most of the time. */
+      h += 12;
+      inferred = true;
     }
-    if (h > 23 || min > 59) return '';
-    return Dates.pad(h) + ':' + Dates.pad(min);
+    if (h > 23 || min > 59 || h < 0) return { time: '', inferred: false };
+    return { time: Dates.pad(h) + ':' + Dates.pad(min), inferred: inferred };
+  }
+
+  function timeNote(raw, start, end) {
+    const shown = Dates.time(start) + (end ? ' to ' + Dates.time(end) : '');
+    return 'I read ' + raw.trim() + ' as ' + shown + '. Change it if the morning or evening is wrong.';
   }
 
   function findTimes(line) {
@@ -213,16 +286,30 @@ const OCR = (function () {
     if (m && (m[2] || m[5] || m[3] || m[6])) {
       const suf2 = m[6] ? m[6].replace(/\./g, '') : '';
       const suf1 = m[3] ? m[3].replace(/\./g, '') : suf2;
-      const start = to24(Number(m[1]), Number(m[2] || 0), suf1);
-      const end = to24(Number(m[4]), Number(m[5] || 0), suf2);
-      if (start) return { start: start, end: end && end > start ? end : '', rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length) };
+      const start = to24(Number(m[1]), Number(m[2] || 0), suf1, m[1]);
+      const end = to24(Number(m[4]), Number(m[5] || 0), suf2, m[4]);
+      if (start.time) {
+        return {
+          start: start.time,
+          end: end.time && end.time > start.time ? end.time : '',
+          rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length),
+          note: (start.inferred || end.inferred) ? timeNote(m[0], start.time, end.time && end.time > start.time ? end.time : '') : ''
+        };
+      }
     }
     m = /\b(\d{1,2}):(\d{2})\s*(a\.?m\.?|p\.?m\.?)?|\b(\d{1,2})\s*(a\.?m\.?|p\.?m\.?)/.exec(p);
     if (m) {
-      const start = m[1] ? to24(Number(m[1]), Number(m[2]), m[3] ? m[3].replace(/\./g, '') : '') : to24(Number(m[4]), 0, m[5].replace(/\./g, ''));
-      if (start) return { start: start, end: '', rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length) };
+      const start = m[1] ? to24(Number(m[1]), Number(m[2]), m[3] ? m[3].replace(/\./g, '') : '', m[1]) : to24(Number(m[4]), 0, m[5].replace(/\./g, ''), m[4]);
+      if (start.time) {
+        return {
+          start: start.time,
+          end: '',
+          rest: line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length),
+          note: start.inferred ? timeNote(m[0], start.time, '') : ''
+        };
+      }
     }
-    return { start: '', end: '', rest: line };
+    return { start: '', end: '', rest: line, note: '' };
   }
 
   const WEEKDAY_WORD = /^\s*(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday|lunes|martes|mi[e\u00e9]rcoles|jueves|viernes|s[a\u00e1]bado|domingo)\b\.?,?/i;
@@ -238,19 +325,20 @@ const OCR = (function () {
       .slice(0, 120);
   }
 
-  /* text: what the reader saw. today: "YYYY-MM-DD". Returns a short list of suggestions, nothing saved. */
-  function suggest(text, today) {
+  /* text: what the reader saw. today: "YYYY-MM-DD". opts.lang is eng, spa, or eng+spa. Nothing is saved. */
+  function suggest(text, today, opts) {
+    const lang = opts && (opts.lang === 'spa' || opts.lang === 'eng+spa') ? opts.lang : 'eng';
     const lines = cleanText(text).split('\n');
     const out = [];
     let carryDate = '';
     for (let i = 0; i < lines.length && out.length < MAX_SUGGESTIONS; i++) {
       const line = lines[i].slice(0, 200);
       if (!/[A-Za-z\u00C0-\u024F]{2}/.test(line)) {
-        const only = findDate(line, today);
+        const only = findDate(line, today, lang);
         if (only.date) carryDate = only.date;
         continue;
       }
-      const d = findDate(line, today);
+      const d = findDate(line, today, lang);
       const t = findTimes(d.rest);
       const kind = kindOf(line);
       const title = tidyTitle(t.rest);
@@ -269,13 +357,15 @@ const OCR = (function () {
         date: date,
         start: t.start,
         end: t.end,
+        dateNote: d.note || '',
+        timeNote: t.note || '',
         include: !!date
       });
     }
     return out;
   }
 
-  return { read: read, suggest: suggest, cleanText: cleanText, loadLibrary: loadLibrary, MAX_TEXT: MAX_TEXT };
+  return { read: read, suggest: suggest, cleanText: cleanText, loadLibrary: loadLibrary, guardWorker: guardWorker, MAX_TEXT: MAX_TEXT };
 })();
 
 /* ---------- Screens: pick a photo, wait, confirm and edit, then save ---------- */
@@ -284,8 +374,13 @@ const OCR_KIND_NAMES = [['homework', 'Homework or test'], ['practice', 'Practice
 
 function openScanSheet() {
   const s = { lang: 'eng' };
+  let job = null;
+  let finished = false;
   openSheet({
     title: 'Snap a schedule',
+    onClose: function () {
+      if (!finished && job && job.cancel) job.cancel();
+    },
     build: function (body, api) {
       const picker = h('input', { type: 'file', accept: 'image/*', class: 'hidden-input', tabindex: '-1', 'aria-hidden': 'true' });
       const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden-input', tabindex: '-1', 'aria-hidden': 'true' });
@@ -304,12 +399,18 @@ function openScanSheet() {
         busy = true;
         meter.hidden = false;
         setProgress(0.02, 'Getting the photo reader ready');
-        OCR.read(file, s.lang, setProgress).then(function (text) {
+        job = OCR.read(file, s.lang, setProgress);
+        job.then(function (text) {
+          finished = true;
           busy = false;
+          if (api.closed) return;
+          const lang = s.lang;
           api.close();
-          openConfirmSheet(text);
-        }).catch(function () {
+          openConfirmSheet(text, { lang: lang });
+        }).catch(function (err) {
+          finished = true;
           busy = false;
+          if (api.closed || (err && err.message === 'cancelled')) return;
           meter.hidden = true;
           status.textContent = '';
           showError(navigator.onLine === false
@@ -346,15 +447,44 @@ function openScanSheet() {
       body.appendChild(meter);
       body.appendChild(status);
       body.appendChild(err);
-      body.appendChild(h('p', { class: 'small-note' }, 'The first time, your phone downloads the photo reader (about 7 MB). After that it works with no internet.'));
+      body.appendChild(h('p', { class: 'small-note' }, 'The first time, your phone downloads the photo reader (about 7 MB for English, or about 9 MB if the photo uses Spanish too). After that it works with no internet.'));
     }
   });
 }
 
-/* Nothing is saved until the kid taps Save. Every field can be changed or turned off. */
-function openConfirmSheet(text, today) {
-  const day = today || Dates.today();
-  const items = OCR.suggest(text, day);
+function scanItemError(it, index) {
+  const n = index + 1;
+  if (!it.title || !String(it.title).trim()) return 'Item ' + n + ' needs a name.';
+  if (!Dates.valid(it.date)) return 'Item ' + n + ' needs a day.';
+  if (it.kind !== 'homework' && it.end && !it.start) return 'Item ' + n + ' needs a start time, or clear the end time.';
+  if (it.kind !== 'homework' && it.start && it.end && it.end <= it.start) return 'Item ' + n + ' end time needs to come after the start time.';
+  return '';
+}
+
+/* Saves the checked items. Ones that do not fit stay unmarked so the screen can keep them. */
+function saveScanItems(items) {
+  let saved = 0;
+  const failed = [];
+  items.forEach(function (it) {
+    if (!it.include || it.saved) return;
+    const ok = it.kind === 'homework'
+      ? Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: '', done: false, doneOn: '' })
+      : Store.saveEvent({
+        id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
+        start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
+      });
+    if (ok) { it.saved = true; it.include = false; saved += 1; }
+    else failed.push(it);
+  });
+  return { saved: saved, failed: failed };
+}
+
+/* Nothing is saved until the kid taps Save. Every field can be changed or turned off.
+   opts may be a date string, or {today, lang}. */
+function openConfirmSheet(text, opts) {
+  const day = (opts && opts.today) || (typeof opts === 'string' ? opts : '') || Dates.today();
+  const lang = opts && opts.lang ? opts.lang : 'eng';
+  const items = OCR.suggest(text, day, { lang: lang });
   openSheet({
     title: 'Check what I found',
     page: true,
@@ -371,25 +501,6 @@ function openConfirmSheet(text, today) {
       }
 
       const list = h('div', { class: 'ocr-list' });
-      items.forEach(function (it, i) {
-        const card = h('section', { class: 'card ocr-item', 'aria-label': 'Item ' + (i + 1) });
-        function drawCard() {
-          clear(card);
-          const kindSel = h('select', { class: 'input', onchange: function (e) { it.kind = e.target.value; drawCard(); card.querySelector('select').focus(); } },
-            OCR_KIND_NAMES.map(function (k) { return h('option', { value: k[0], selected: it.kind === k[0] }, k[1]); }));
-          card.appendChild(h('label', { class: 'switch-line' },
-            h('input', { type: 'checkbox', class: 'box', checked: it.include, onchange: function (e) { it.include = e.target.checked; card.classList.toggle('off', !it.include); } }),
-            h('span', null, 'Add item ' + (i + 1))));
-          card.appendChild(field('What is it?', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.title, value: it.title, autocomplete: 'off', oninput: function (e) { it.title = e.target.value; } })));
-          card.appendChild(field('Type', kindSel));
-          card.appendChild(h('div', { class: 'two-col' },
-            field(it.kind === 'homework' ? 'Due' : 'Day', h('input', { class: 'input', type: 'date', min: '2000-01-01', max: '2100-12-31', value: it.date, onchange: function (e) { it.date = e.target.value; } })),
-            it.kind === 'homework' ? null : field('Starts', h('input', { class: 'input', type: 'time', value: it.start, onchange: function (e) { it.start = e.target.value; } }))));
-          card.classList.toggle('off', !it.include);
-        }
-        drawCard();
-        list.appendChild(card);
-      });
       body.appendChild(list);
 
       if (text) {
@@ -399,26 +510,57 @@ function openConfirmSheet(text, today) {
       }
       body.appendChild(err);
 
+      function drawList() {
+        clear(list);
+        items.forEach(function (it, i) {
+          if (it.saved) return;
+          const card = h('section', { class: 'card ocr-item', 'aria-label': 'Item ' + (i + 1) });
+          drawCard(card, it, i);
+          list.appendChild(card);
+        });
+      }
+      function drawCard(card, it, i) {
+        clear(card);
+        const kindSel = h('select', { class: 'input', onchange: function (e) { it.kind = e.target.value; drawCard(card, it, i); const sel = card.querySelector('select'); if (sel) sel.focus(); } },
+          OCR_KIND_NAMES.map(function (k) { return h('option', { value: k[0], selected: it.kind === k[0] }, k[1]); }));
+        card.appendChild(h('label', { class: 'switch-line' },
+          h('input', { type: 'checkbox', class: 'box', checked: it.include, onchange: function (e) { it.include = e.target.checked; card.classList.toggle('off', !it.include); } }),
+          h('span', null, 'Add item ' + (i + 1))));
+        card.appendChild(field('What is it?', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.title, value: it.title, autocomplete: 'off', oninput: function (e) { it.title = e.target.value; } })));
+        card.appendChild(field('Type', kindSel));
+        card.appendChild(h('div', { class: 'two-col' },
+          field(it.kind === 'homework' ? 'Due' : 'Day', h('input', { class: 'input', type: 'date', min: '2000-01-01', max: '2100-12-31', value: it.date, onchange: function (e) { it.date = e.target.value; } })),
+          it.kind === 'homework' ? null : field('Starts', h('input', { class: 'input', type: 'time', value: it.start, onchange: function (e) { it.start = e.target.value; } }))));
+        if (it.kind !== 'homework') {
+          card.appendChild(field('Ends', h('input', { class: 'input', type: 'time', value: it.end, onchange: function (e) { it.end = e.target.value; } })));
+        }
+        if (it.dateNote) card.appendChild(h('p', { class: 'small-note' }, it.dateNote));
+        if (it.timeNote) card.appendChild(h('p', { class: 'small-note' }, it.timeNote));
+        card.classList.toggle('off', !it.include);
+      }
+      drawList();
+
       const saveIt = function () {
-        const chosen = items.filter(function (it) { return it.include; });
+        const chosen = items.filter(function (it) { return it.include && !it.saved; });
         for (let i = 0; i < chosen.length; i++) {
           const it = chosen[i];
-          if (!it.title.trim()) { err.textContent = 'Item ' + (items.indexOf(it) + 1) + ' needs a name.'; err.hidden = false; return; }
-          if (!Dates.valid(it.date)) { err.textContent = 'Item ' + (items.indexOf(it) + 1) + ' needs a day.'; err.hidden = false; return; }
+          const problem = scanItemError(it, items.indexOf(it));
+          if (problem) { err.textContent = problem; err.hidden = false; return; }
         }
-        let saved = 0;
-        chosen.forEach(function (it) {
-          const ok = it.kind === 'homework'
-            ? Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: '', done: false, doneOn: '' })
-            : Store.saveEvent({
-              id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
-              start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
-            });
-          if (ok) saved += 1;
-        });
+        const result = saveScanItems(items);
+        if (result.failed.length) {
+          drawList();
+          err.textContent = result.saved
+            ? 'Saved ' + plural(result.saved, 'item') + '. ' + plural(result.failed.length, 'item') + ' did not fit, so they are still here. Delete some old items and try again.'
+            : 'Nothing was saved. Your list may be full. Delete some old items and try again.';
+          err.hidden = false;
+          App.refresh();
+          return;
+        }
         api.close();
         App.refresh();
-        toast(saved ? 'Added ' + plural(saved, 'item') + ' to Full Score.' : 'Nothing was added.');
+        if (result.saved) toastIfSaved('Added ' + plural(result.saved, 'item') + ' to Full Score.');
+        else toast('Nothing was added.');
       };
 
       body.appendChild(h('div', { class: 'btn-row' },

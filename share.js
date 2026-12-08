@@ -8,8 +8,15 @@ const Share = (function () {
 
   function es() { return Store.langPref() === 'es'; }
 
+  /* The app itself stays English. Spanish is only for the share sheet and its button. */
   function applyLang() {
-    document.documentElement.lang = es() ? 'es' : 'en';
+    if (document.documentElement && document.documentElement.lang !== 'en') document.documentElement.lang = 'en';
+  }
+
+  function rangeText(start, end) {
+    const raw = Dates.range(start, end);
+    if (!raw || !es()) return raw;
+    return raw.replace(' to ', ' a ');
   }
 
   /* First name only. Skip anything that looks like an email or a long number. */
@@ -54,7 +61,7 @@ const Share = (function () {
       : e.type === 'game'
         ? (es() ? 'Partido' : 'Game')
         : (es() ? 'Ensayo o evento' : 'Rehearsal or event');
-    const time = Dates.range(e.start, e.end);
+    const time = rangeText(e.start, e.end);
     const parts = [type + ': ' + (e.title || '')];
     if (e.sport) parts.push(e.sport);
     if (time) parts.push(time);
@@ -150,11 +157,13 @@ const Share = (function () {
     return range === 'next7' ? 'Next 7 days from Full Score™' : 'This week from Full Score™';
   }
 
-  function copy(text) {
+  function copy(text, preview) {
     const okMsg = es() ? 'Copiado. Pégalo en un mensaje o correo para tu familia.' : 'Copied. Paste it into a text or email to your parent.';
     const holdMsg = es() ? 'Mantén presionado el texto para copiarlo.' : 'Press and hold the text to copy it.';
     const done = function () { toast(okMsg); };
     const manual = function () {
+      if (preview && preview.focus) preview.focus();
+      if (preview && preview.select) preview.select();
       let ok = false;
       try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       if (ok) done(); else toast(holdMsg);
@@ -167,15 +176,15 @@ const Share = (function () {
     return 'sms:?&body=' + encodeURIComponent(text).replace(/'/g, '%27');
   }
 
-  function shareOrCopy(text, range) {
+  function shareOrCopy(text, range, preview) {
     if (!canShare()) {
-      copy(text);
+      copy(text, preview);
       return;
     }
     const payload = { text: text, title: shareTitle(range) };
     navigator.share(payload).catch(function (err) {
       if (err && err.name === 'AbortError') return;
-      copy(text);
+      copy(text, preview);
     });
   }
 
@@ -183,8 +192,8 @@ const Share = (function () {
     title: function () { return es() ? 'Compartir mi semana' : 'Share my week with a parent'; },
     intro: function () {
       return es()
-        ? 'Tú eliges si lo envías. El texto se escribe en este teléfono y no se va a ningún servidor.'
-        : 'You choose whether to send it. The text is written on this phone and is not sent to any server.';
+        ? 'Tú eliges si lo envías. El texto se escribe en este teléfono. Si lo compartes, lo copias o lo mandas por mensaje, esa app recibe el texto. Full Score no nos lo envía.'
+        : 'You choose whether to send it. The text is written on this phone. If you share, copy, or text it, that app gets the message. Full Score does not send it to us.';
     },
     which: function () { return es() ? 'Qué días' : 'Which days'; },
     thisWeek: function () { return es() ? 'Esta semana' : 'This week'; },
@@ -217,15 +226,17 @@ const Share = (function () {
 
 function shareWeekButton() {
   const label = Share.es() ? 'Compartir mi semana' : 'Share my week with a parent';
-  return h('div', { class: 'share-week' },
-    h('button', { class: 'btn btn-secondary', type: 'button', onclick: openShareWeek, 'data-k': 'share-week' },
-      icon('share', 22), label));
+  const btn = h('button', { class: 'btn btn-secondary', type: 'button', onclick: openShareWeek, 'data-k': 'share-week' },
+    icon('share', 22), label);
+  if (Share.es()) btn.setAttribute('lang', 'es');
+  return h('div', { class: 'share-week' }, btn);
 }
 
 function openShareWeek() {
   const s = { range: 'week' };
   openSheet({
     title: Share.words.title(),
+    lang: Share.es() ? 'es' : '',
     build: function (body) {
       function draw(focusKey) {
         clear(body);
@@ -242,16 +253,14 @@ function openShareWeek() {
         const actions = [
           h('button', {
             class: 'btn btn-primary', type: 'button', 'data-k': 'share-send',
-            onclick: function () { Share.shareOrCopy(preview.value, s.range); }
+            onclick: function () { Share.shareOrCopy(preview.value, s.range, preview); }
           }, icon('share', 22), Share.canShare() ? Share.words.share() : Share.words.copy())
         ];
         if (Share.canShare()) {
           actions.push(h('button', {
             class: 'btn btn-secondary', type: 'button', 'data-k': 'share-copy',
             onclick: function () {
-              preview.focus();
-              preview.select();
-              Share.copy(preview.value);
+              Share.copy(preview.value, preview);
             }
           }, Share.words.copy()));
         } else {

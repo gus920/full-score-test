@@ -61,10 +61,10 @@ function safeAttr(name, value) {
   if (name === 'href') {
     const v = String(value);
     if (v === OFFICIAL_URL || v.slice(0, 5) === 'blob:') return true;
-    /* Messages fallback, built only by Share.smsHref. */
+    /* Messages fallback, built only by Share.smsHref. Apostrophes are encoded there. */
     if (v.indexOf('sms:?&body=') === 0 && !/[\s"'<>]/.test(v)) return true;
-    /* The Google Calendar link: fixed host and path, built only by Cal.googleLink. */
-    return v.slice(0, 60) === 'https://calendar.google.com/calendar/render?action=TEMPLATE&' && !/[\s"'<>]/.test(v);
+    /* Google Calendar: the host and path must match. Query text may contain names. */
+    return isGoogleCalendarHref(v);
   }
   if (name === 'src') return String(value).slice(0, 9) === './assets/';
   return true;
@@ -122,6 +122,16 @@ function field(label, input, hint) {
   }
   kids.push(input);
   return h('div', { class: 'field' }, kids);
+}
+
+/* True only for a Google Calendar template link. Checked by origin and path, not by punctuation. */
+function isGoogleCalendarHref(v) {
+  try {
+    const u = new URL(String(v));
+    return u.protocol === 'https:' && u.hostname === 'calendar.google.com' && u.pathname === '/calendar/render' && u.searchParams.get('action') === 'TEMPLATE' && !u.username && !u.password;
+  } catch (err) {
+    return false;
+  }
 }
 
 /* The one external link in the app. The address is fixed in code, never built from user data. */
@@ -187,7 +197,7 @@ document.addEventListener('focusin', function (e) {
   if (!top.panel.contains(e.target)) top.panel.focus();
 });
 
-/* opts: {title, page, docTitle, build(body, api), onClose()}. A page is a full screen sheet with a Back button. */
+/* opts: {title, page, docTitle, lang, build(body, api), onClose()}. A page is a full screen sheet with a Back button. */
 function openSheet(opts) {
   const previous = document.activeElement;
   const previousTitle = document.title;
@@ -199,7 +209,7 @@ function openSheet(opts) {
   const heading = opts.page
     ? h('h1', { class: 'page-title', id: titleId }, opts.title)
     : h('h2', { id: titleId }, opts.title);
-  const panel = h('div', { class: 'sheet' + (opts.page ? ' page' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' });
+  const panel = h('div', { class: 'sheet' + (opts.page ? ' page' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1', lang: opts.lang || null });
   if (opts.page) {
     panel.appendChild(h('div', { class: 'sheet-head' }, closeBtn));
     body.appendChild(heading);
@@ -256,6 +266,19 @@ function confirmSheet(opts) {
       }
     });
   });
+}
+
+function closeAllSheets() {
+  while (sheetStack.length) sheetStack[sheetStack.length - 1].close();
+}
+
+/* A save toast only when the browser actually stored the change. */
+function toastIfSaved(message) {
+  if (typeof Store !== 'undefined' && Store.lastWriteOk && !Store.lastWriteOk()) {
+    if (typeof showStorageBanner === 'function') showStorageBanner();
+    return;
+  }
+  toast(message);
 }
 
 /* Toast. The container has role="status", so screen readers read each new message once. */
