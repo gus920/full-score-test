@@ -20,12 +20,12 @@ function openAddSheet(opts) {
   opts = opts || {};
   const editTask = opts.task || null;
   const editEvent = opts.event || null;
-  const editing = !!(editTask || editEvent);
+  const editTest = opts.test || null;
+  const editing = !!(editTask || editEvent || editTest);
   const today = Dates.today();
-
   const s = {
-    kind: editTask ? 'homework' : editEvent ? editEvent.type : (opts.kind || 'homework'),
-    titles: { homework: '', practice: 'Practice', game: '', other: '' },
+    kind: editTask ? 'homework' : editTest ? 'test' : editEvent ? editEvent.type : (opts.kind || 'homework'),
+    titles: { homework: '', test: '', practice: Labels.college() ? 'Club meeting' : 'Practice', game: '', other: '' },
     subject: '', customSubject: false, customSubjectText: '',
     dueMode: 'today', date: today,
     est: 0, customEst: '', notes: '',
@@ -43,6 +43,14 @@ function openAddSheet(opts) {
     if (SUBJECTS.indexOf(editTask.subject) >= 0 || !editTask.subject) s.subject = editTask.subject;
     else { s.customSubject = true; s.customSubjectText = editTask.subject; }
     if (EST_CHIPS.indexOf(editTask.est) < 0 && editTask.est > 0) s.customEst = String(editTask.est);
+  }
+  if (editTest) {
+    s.titles.test = editTest.title;
+    s.date = editTest.date;
+    s.start = editTest.start;
+    s.notes = editTest.notes;
+    if (SUBJECTS.indexOf(editTest.subject) >= 0 || !editTest.subject) s.subject = editTest.subject;
+    else { s.customSubject = true; s.customSubjectText = editTest.subject; }
   }
   if (editEvent) {
     s.titles[editEvent.type] = editEvent.title;
@@ -119,7 +127,7 @@ function openAddSheet(opts) {
     });
 
     return [
-      field('What is the homework?', titleInput('Math worksheet 4.2')),
+      field(Labels.t('assignmentQ'), titleInput(Labels.t('assignmentPh'))),
       chipGroup('Subject', subjectChips),
       s.customSubject ? field('Your subject', h('input', {
         class: 'input', type: 'text', maxlength: Store.LIMITS.short, placeholder: 'Spanish, Art, Band', value: s.customSubjectText, autocomplete: 'off',
@@ -152,8 +160,8 @@ function openAddSheet(opts) {
       }, 'wd-' + i);
     });
     return [
-      field('Name', titleInput('Practice')),
-      field('Sport (optional)', textInput('sport', 'Basketball')),
+      field(Labels.t('practiceQ'), titleInput(Labels.t('practicePh'))),
+      field(Labels.t('sportQ'), textInput('sport', Labels.college() ? 'Club soccer' : 'Basketball')),
       dateInput(s.repeat ? 'Starts on' : 'Day'),
       timeRow(),
       h('button', {
@@ -182,11 +190,38 @@ function openAddSheet(opts) {
 
   function otherFields() {
     return [
-      field('What is it?', titleInput('Science test')),
+      field('What is it?', titleInput(Labels.college() ? 'Chemistry lecture' : 'Rehearsal')),
       dateInput('Day'),
       h('div', { class: 'two-col' },
         field('Time (optional)', h('input', { class: 'input', type: 'time', value: s.start, onchange: function (e) { s.start = e.target.value; } })),
         field('Ends (optional)', h('input', { class: 'input', type: 'time', value: s.end, onchange: function (e) { s.end = e.target.value; } })))
+    ];
+  }
+
+  function testFields(refocus) {
+    const subjectChips = SUBJECTS.map(function (name) {
+      return chip(name, !s.customSubject && s.subject === name, function () {
+        s.customSubject = false;
+        s.subject = s.subject === name ? '' : name;
+        refocus('ts-' + name);
+      }, 'ts-' + name);
+    });
+    subjectChips.push(chip('Type your own', s.customSubject, function () {
+      s.customSubject = !s.customSubject;
+      if (s.customSubject) s.subject = '';
+      refocus('ts-own');
+    }, 'ts-own'));
+    return [
+      field(Labels.t('testQ'), titleInput(Labels.t('testPh'))),
+      chipGroup('Subject', subjectChips),
+      s.customSubject ? field('Your subject', h('input', {
+        class: 'input', type: 'text', maxlength: Store.LIMITS.short, placeholder: 'Spanish, Art, Band', value: s.customSubjectText, autocomplete: 'off',
+        oninput: function (e) { s.customSubjectText = e.target.value; }
+      })) : null,
+      dateInput(Labels.college() ? 'Exam day' : 'Test day'),
+      field('Time (optional)', h('input', { class: 'input', type: 'time', value: s.start, onchange: function (e) { s.start = e.target.value; } })),
+      field('Notes (optional)', h('textarea', { class: 'input', rows: 2, maxlength: Store.LIMITS.note, oninput: function (e) { s.notes = e.target.value; } }, s.notes)),
+      h('p', { class: 'small-note' }, 'Full Score builds a 4-session study plan: Learn, Practice, Fix mistakes, Final review.')
     ];
   }
 
@@ -195,6 +230,11 @@ function openAddSheet(opts) {
     if (s.kind === 'homework') {
       if (!t) return 'Give your homework a name first.';
       if (!Dates.valid(dateFor(s.dueMode))) return 'Pick a due date.';
+      return '';
+    }
+    if (s.kind === 'test') {
+      if (!t) return Labels.college() ? 'Give the exam a name first.' : 'Give the test a name first.';
+      if (!Dates.valid(s.date)) return 'Pick a day.';
       return '';
     }
     if (s.kind === 'other' && !t) return 'Give it a name first.';
@@ -220,6 +260,17 @@ function openAddSheet(opts) {
         notes: s.notes.trim(),
         done: editTask ? editTask.done : false,
         doneOn: editTask ? editTask.doneOn : ''
+      });
+    } else if (s.kind === 'test') {
+      saved = Store.saveTest({
+        id: editTest ? editTest.id : Store.uid(),
+        title: t,
+        subject: s.customSubject ? s.customSubjectText.trim() : s.subject,
+        date: s.date,
+        start: s.start,
+        notes: s.notes.trim(),
+        done: editTest ? editTest.done : false,
+        doneOn: editTest ? editTest.doneOn : ''
       });
     } else {
       saved = Store.saveEvent({
@@ -254,7 +305,11 @@ function openAddSheet(opts) {
         class: 'btn btn-secondary scan-btn', type: 'button', 'data-k': 'scan',
         onclick: function () { sheetApi.close(); openScanSheet(); }
       }, icon('camera', 22), 'Snap a schedule'));
-      const kinds = [['homework', 'Homework'], ['practice', 'Practice'], ['game', 'Game'], ['other', 'Other']];
+      root.appendChild(h('button', {
+        class: 'btn btn-secondary scan-btn', type: 'button', 'data-k': 'ics',
+        onclick: function () { sheetApi.close(); openIcsSheet(); }
+      }, icon('calendar', 22), 'Import a calendar file'));
+      const kinds = [['homework', Labels.t('homework')], ['test', Labels.t('test')], ['practice', Labels.t('practice')], ['game', Labels.t('game')], ['other', Labels.t('other')]];
       root.appendChild(h('div', { class: 'segmented', role: 'group', 'aria-label': 'What are you adding?' }, kinds.map(function (k) {
         return h('button', {
           class: 'seg' + (s.kind === k[0] ? ' on' : ''), type: 'button', 'aria-pressed': s.kind === k[0] ? 'true' : 'false', 'data-k': 'k-' + k[0],
@@ -267,7 +322,7 @@ function openAddSheet(opts) {
       })));
     }
     const refocus = function (key) { render(key); };
-    const fields = s.kind === 'homework' ? homeworkFields(refocus) : s.kind === 'practice' ? practiceFields(refocus) : s.kind === 'game' ? gameFields(refocus) : otherFields();
+    const fields = s.kind === 'homework' ? homeworkFields(refocus) : s.kind === 'test' ? testFields(refocus) : s.kind === 'practice' ? practiceFields(refocus) : s.kind === 'game' ? gameFields(refocus) : otherFields();
     root.appendChild(h('div', { class: 'form' }, fields));
     if (s.error) root.appendChild(h('p', { class: 'form-error', role: 'alert' }, s.error));
     root.appendChild(h('div', { class: 'btn-row' },
@@ -333,6 +388,62 @@ function openTaskSheet(taskId) {
   });
 }
 
+/* ---------- Test details ---------- */
+
+function openTestSheet(testId) {
+  const t = Store.test(testId);
+  if (!t) return;
+  openSheet({
+    title: Labels.t('test'),
+    build: function (body, api) {
+      const today = Dates.today();
+      const days = Dates.diff(today, t.date);
+      body.appendChild(h('h3', { class: 'detail-title' }, t.title));
+      body.appendChild(h('div', { class: 'chips static' },
+        t.subject ? h('span', { class: 'tag blue' }, t.subject) : null,
+        h('span', { class: 'tag warm' }, Labels.countdown(days)),
+        h('span', { class: 'tag' }, Dates.label(t.date, today)),
+        t.start ? h('span', { class: 'tag' }, Dates.time(t.start)) : null));
+      if (t.notes) body.appendChild(h('p', { class: 'sheet-text notes' }, t.notes));
+      body.appendChild(h('h3', { class: 'card-title' }, '4-session study plan'));
+      body.appendChild(h('div', { class: 'list' }, t.sessions.map(function (s) {
+        return h('div', { class: 'row task' + (s.done ? ' done' : '') },
+          h('button', {
+            class: 'check' + (s.done ? ' on' : ''), type: 'button',
+            'aria-label': (s.done ? 'Mark not done: ' : 'Mark done: ') + s.title,
+            onclick: function () {
+              Store.setSessionDone(t.id, s.id, !s.done);
+              api.close();
+              App.refresh();
+            }
+          }, icon('check', 26)),
+          h('div', { class: 'row-main-static' },
+            h('span', { class: 'row-title' }, s.step + '. ' + s.title),
+            h('span', { class: 'row-sub' }, h('span', { class: 'tag' }, Dates.label(s.date, today)))));
+      })));
+      body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
+      body.appendChild(h('div', { class: 'btn-row' },
+        calendarActionButtons({ kind: 'test', test: t }),
+        h('button', {
+          class: 'btn btn-secondary', type: 'button',
+          onclick: function () { api.close(); openAddSheet({ test: t }); }
+        }, icon('edit', 22), 'Edit'),
+        h('button', {
+          class: 'btn btn-danger-quiet', type: 'button',
+          onclick: function () {
+            confirmSheet({ title: 'Delete this ' + Labels.t('test').toLowerCase() + '?', message: 'The test and its study plan will be removed.', confirmText: 'Delete it', danger: true }).then(function (yes) {
+              if (!yes) return;
+              Store.removeTest(t.id);
+              api.close();
+              App.refresh();
+              toastIfSaved('Deleted.');
+            });
+          }
+        }, icon('trash', 22), 'Delete')));
+    }
+  });
+}
+
 /* ---------- Event details ---------- */
 
 function openEventSheet(eventId, day) {
@@ -388,7 +499,9 @@ function listText(parts) {
 
 function backupSummary(sum) {
   const parts = [plural(sum.homework, 'homework item'), plural(sum.practices, 'practice'), plural(sum.games, 'game')];
+  if (sum.tests) parts.push(plural(sum.tests, 'test'));
   if (sum.other) parts.push(plural(sum.other, 'other event'));
+  if (sum.links) parts.push(plural(sum.links, 'schedule link'));
   parts.push(plural(sum.cases, 'Time Detective case'));
   parts.push(plural(sum.reviews, 'weekly review'));
   return 'This backup has ' + listText(parts) + '.';
@@ -440,6 +553,68 @@ function openSettings() {
           onclick: function () { Store.updateProfile(name, sports); App.refresh(); toastIfSaved('Saved.'); }
         }, 'Save')));
 
+      const levelBox = h('div');
+      function drawLevel() {
+        clear(levelBox);
+        const pref = Store.levelPref();
+        levelBox.appendChild(chipGroup('Student level', [
+          chip('Middle School', pref === 'middle', function () { Store.setLevel('middle'); drawLevel(); App.refresh(); }, 'set-middle'),
+          chip('High School', pref === 'high', function () { Store.setLevel('high'); drawLevel(); App.refresh(); }, 'set-high'),
+          chip('College', pref === 'college', function () { Store.setLevel('college'); drawLevel(); App.refresh(); }, 'set-college')
+        ]));
+      }
+      drawLevel();
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Student level'),
+        h('p', { class: 'sheet-text' }, 'College hides parent sharing and the parent switch by default. You can turn sharing back on below.'),
+        levelBox));
+
+      const themeBox = h('div');
+      function drawTheme() {
+        clear(themeBox);
+        const pref = Store.themePref();
+        themeBox.appendChild(chipGroup('Color theme', [
+          chip('Navy', pref === 'navy', function () { Store.setTheme('navy'); applyTheme(); drawTheme(); }, 'th-navy'),
+          chip('Forest', pref === 'forest', function () { Store.setTheme('forest'); applyTheme(); drawTheme(); }, 'th-forest'),
+          chip('Sunset', pref === 'sunset', function () { Store.setTheme('sunset'); applyTheme(); drawTheme(); }, 'th-sunset')
+        ]));
+      }
+      drawTheme();
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Look'),
+        h('p', { class: 'sheet-text' }, 'Pick a theme that is easy to read on your phone.'),
+        themeBox));
+
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Sports schedules'),
+        h('p', { class: 'sheet-text' }, 'Save team or athletics links, or import an .ics file from a college athletics site or school portal. Practice and Game stay available at every level.'),
+        h('div', { class: 'btn-row' },
+          h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { api.close(); openLinkSheet(); } }, 'Add a schedule link'),
+          h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { api.close(); openIcsSheet(); } }, 'Import a calendar file'))));
+
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'Sample week'),
+        h('p', { class: 'sheet-text' }, 'Load a realistic week to see countdowns, a study plan, and practice. Clear it when you want to start your own week.'),
+        h('div', { class: 'btn-row' },
+          h('button', {
+            class: 'btn btn-secondary', type: 'button',
+            onclick: function () {
+              Store.loadSample(Plan.sampleWeek(Store.levelPref()));
+              api.close();
+              App.refresh(true);
+              toastIfSaved('Sample week loaded.');
+            }
+          }, 'Try a sample week'),
+          Store.data.flags.sampleWeek ? h('button', {
+            class: 'btn btn-quiet', type: 'button',
+            onclick: function () {
+              Store.clearSample();
+              api.close();
+              App.refresh(true);
+              toastIfSaved('Sample week cleared.');
+            }
+          }, 'Clear sample data') : null)));
+
       const installBox = h('div', { class: 'install-box' });
       function drawInstall() {
         clear(installBox);
@@ -463,7 +638,7 @@ function openSettings() {
         h('p', { class: 'sheet-text' }, h('strong', null, 'Android: '), 'Tap the browser menu, then Install app or Add to Home Screen.'),
         installBox));
 
-      /* For parents: Make it my sport. Off until a grown up turns it on. */
+      /* For parents: Make it my sport. Off until a grown up turns it on. College skips this gate. */
       const parentBox = h('div');
       function drawParent() {
         clear(parentBox);
@@ -495,11 +670,33 @@ function openSettings() {
           }
         }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Allow Make it my sport (ages 13 and up)')));
       }
-      drawParent();
-      body.appendChild(h('section', { class: 'set-sec' },
-        h('h3', null, 'For parents'),
-        h('p', { class: 'sheet-text' }, 'Off at first. This switch is a check on this phone. The app cannot tell if a parent is the one tapping it. When it is on, a student who says they are 13 or older can copy a study question into their own AI chatbot. The app tries to remove common personal details first, but it can miss some. Read the question before you copy it. Do not paste a whole schedule that still has names or addresses. Turning the switch off also clears the age check.'),
-        parentBox));
+      if (!Labels.college()) {
+        drawParent();
+        body.appendChild(h('section', { class: 'set-sec' },
+          h('h3', null, 'For parents'),
+          h('p', { class: 'sheet-text' }, 'Off at first. This switch is a check on this phone. The app cannot tell if a parent is the one tapping it. When it is on, a student who says they are 13 or older can copy a study question into their own AI chatbot. The app tries to remove common personal details first, but it can miss some. Read the question before you copy it. Do not paste a whole schedule that still has names or addresses. Turning the switch off also clears the age check.'),
+          parentBox));
+      } else {
+        const shareBox = h('div');
+        function drawShare() {
+          clear(shareBox);
+          const on = Store.parentShareOn();
+          shareBox.appendChild(h('button', {
+            class: 'switch' + (on ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'data-k': 'parent-share',
+            onclick: function () {
+              Store.setParentShare(!on);
+              drawShare();
+              App.refresh();
+              toastIfSaved(on ? 'Parent or mentor sharing is off.' : 'Parent or mentor sharing is on.');
+            }
+          }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Allow parent or mentor share text')));
+        }
+        drawShare();
+        body.appendChild(h('section', { class: 'set-sec' },
+          h('h3', null, 'Sharing'),
+          h('p', { class: 'sheet-text' }, 'College hides the parent share button. Calendar export and the week image stay available. Turn this on if you want the text share too.'),
+          shareBox));
+      }
 
       const restoreMsg = h('p', { class: 'form-error', role: 'alert', hidden: true });
       const showRestoreError = function (reason) {
@@ -552,7 +749,7 @@ function openSettings() {
 
       body.appendChild(h('section', { class: 'set-sec danger-sec' },
         h('h3', null, 'Start over'),
-        h('p', { class: 'warn-text' }, 'This wipes your homework, schedule, Time Detective cases and reviews from this phone. It cannot be undone.'),
+        h('p', { class: 'warn-text' }, 'This wipes your homework, tests, schedule, study progress, streak, Time Detective cases and reviews from this phone. It cannot be undone.'),
         h('button', {
           class: 'btn btn-danger', type: 'button',
           onclick: function () {

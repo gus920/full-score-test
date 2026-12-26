@@ -121,6 +121,7 @@ const Share = (function () {
     const lines = [heading(range === 'next7' ? 'next7' : 'week', name), ''];
     let any = false;
     days.forEach(function (d) {
+      const tests = Store.testsOn(d);
       const tasks = Store.tasksDueOn(d).slice().sort(function (a, b) {
         const at = isTest(a.title) ? 0 : 1;
         const bt = isTest(b.title) ? 0 : 1;
@@ -128,9 +129,12 @@ const Share = (function () {
         return (a.title || '').localeCompare(b.title || '');
       });
       const events = Store.eventsOn(d).slice().sort(eventSort);
-      if (!tasks.length && !events.length) return;
+      if (!tasks.length && !events.length && !tests.length) return;
       any = true;
       lines.push(longDate(d));
+      Store.testsOn(d).forEach(function (t) {
+        lines.push((es() ? 'Examen: ' : (Labels.college() ? 'Exam: ' : 'Test: ')) + t.title);
+      });
       tasks.forEach(function (t) { lines.push(taskLine(t)); });
       events.forEach(function (e) { lines.push(eventLine(e)); });
       lines.push('');
@@ -225,11 +229,127 @@ const Share = (function () {
 })();
 
 function shareWeekButton() {
-  const label = Share.es() ? 'Compartir mi semana' : 'Share my week with a parent';
-  const btn = h('button', { class: 'btn btn-secondary', type: 'button', onclick: openShareWeek, 'data-k': 'share-week' },
-    icon('share', 22), label);
-  if (Share.es()) btn.setAttribute('lang', 'es');
-  return h('div', { class: 'share-week' }, btn);
+  const wrap = h('div', { class: 'share-week' });
+  wrap.appendChild(h('button', {
+    class: 'btn btn-secondary', type: 'button', onclick: openWeekImage, 'data-k': 'share-week-image'
+  }, icon('share', 22), 'Share week image'));
+  if (Store.parentShareOn()) {
+    const label = Share.es() ? 'Compartir mi semana' : Labels.t('parentShare');
+    const btn = h('button', { class: 'btn btn-secondary', type: 'button', onclick: openShareWeek, 'data-k': 'share-week' },
+      icon('copy', 22), label);
+    if (Share.es()) btn.setAttribute('lang', 'es');
+    wrap.appendChild(btn);
+  }
+  return wrap;
+}
+
+function weekImageDays() {
+  return Share.daysFor('week');
+}
+
+function drawWeekImage() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const ctx = canvas.getContext('2d');
+  const theme = Store.themePref();
+  const bg = theme === 'forest' ? '#0B3D2E' : theme === 'sunset' ? '#3B1F4A' : '#071D49';
+  const accent = theme === 'forest' ? '#E8A317' : theme === 'sunset' ? '#F0A04B' : '#F58426';
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, 1920);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.fillText('Full Score', 72, 130);
+  ctx.font = '32px sans-serif';
+  ctx.fillStyle = '#C9D8F0';
+  const name = Share.firstName();
+  ctx.fillText(name ? name + '\'s week' : 'This week', 72, 184);
+  ctx.fillText('Week of ' + Dates.short(Dates.monday(Dates.today())), 72, 228);
+  let y = 290;
+  weekImageDays().forEach(function (d) {
+    if (y > 1760) return;
+    const tests = Store.testsOn(d);
+    const tasks = Store.tasksDueOn(d);
+    const events = Store.eventsOn(d);
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(Dates.DAYS_LONG[Dates.weekday(d)] + '  ' + Dates.short(d), 72, y);
+    y += 40;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '28px sans-serif';
+    const lines = [];
+    tests.forEach(function (t) { lines.push((Labels.college() ? 'Exam: ' : 'Test: ') + t.title); });
+    tasks.forEach(function (t) { lines.push((t.done ? 'Done: ' : 'Due: ') + t.title); });
+    events.forEach(function (e) { lines.push(e.title + (e.start ? '  ' + Dates.time(e.start) : '')); });
+    if (!lines.length) lines.push('Open day');
+    const shown = lines.slice(0, 3);
+    shown.forEach(function (line) {
+      ctx.fillText(line.slice(0, 46), 88, y);
+      y += 34;
+    });
+    if (lines.length > 3) {
+      ctx.fillStyle = '#C9D8F0';
+      ctx.fillText('+' + (lines.length - 3) + ' more', 88, y);
+      y += 34;
+    }
+    y += 16;
+  });
+  ctx.fillStyle = '#C9D8F0';
+  ctx.font = '26px sans-serif';
+  ctx.fillText('Full Score by The GUS Experience', 72, 1840);
+  ctx.fillText('Stays on this phone. Free forever.', 72, 1884);
+  return canvas;
+}
+
+function canvasBlob(canvas) {
+  return new Promise(function (resolve) {
+    if (canvas.toBlob) canvas.toBlob(function (blob) { resolve(blob); }, 'image/png');
+    else resolve(null);
+  });
+}
+
+function downloadWeekImage(canvas) {
+  canvasBlob(canvas).then(function (blob) {
+    if (!blob) { toast('Could not make the week image.'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: 'full-score-week-' + Dates.today() + '.png' });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('Week image saved.');
+  });
+}
+
+function shareWeekImage(canvas) {
+  canvasBlob(canvas).then(function (blob) {
+    if (!blob) { downloadWeekImage(canvas); return; }
+    const file = typeof File === 'function' ? new File([blob], 'full-score-week.png', { type: 'image/png' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+      navigator.share({ files: [file], title: 'My week from Full Score', text: 'My week from Full Score' }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        downloadWeekImage(canvas);
+      });
+      return;
+    }
+    downloadWeekImage(canvas);
+  });
+}
+
+function openWeekImage() {
+  openSheet({
+    title: 'Share week image',
+    build: function (body) {
+      const canvas = drawWeekImage();
+      canvas.className = 'week-canvas';
+      canvas.setAttribute('aria-label', 'Week image preview');
+      body.appendChild(h('p', { class: 'sheet-text' }, 'This picture is made on your phone. Share it or save it. Full Score does not send it to us.'));
+      body.appendChild(canvas);
+      body.appendChild(h('div', { class: 'btn-row' },
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { shareWeekImage(canvas); } }, icon('share', 22), 'Share or save'),
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { downloadWeekImage(canvas); } }, icon('download', 22), 'Download PNG')));
+    }
+  });
 }
 
 function openShareWeek() {

@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "chem-balancing",
+  "subject": "Chemistry",
+  "title": "Balancing equations",
+  "level": "High school chemistry",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A chemical equation is a recipe. Balancing keeps the same atoms on both sides, because atoms are not created or destroyed in the reaction.",
+      "sections": [
+        { "heading": "Count atoms, not molecules", "body": ["Write the unbalanced equation first. Then count each element on the left and on the right.", "A subscript stays with the formula. A coefficient multiplies the whole formula."], "key": "Change coefficients only. Never change a subscript to force a balance." },
+        { "heading": "Start with the odd one out", "body": ["Balance elements that appear in only one reactant and one product first. Leave hydrogen and oxygen for later if they show up in many places.", "If an element is odd on one side and even on the other, double the odd side."], "key": "Balance unique elements first. Hydrogen and oxygen often come last." },
+        { "heading": "Check every element", "body": ["When you think you are done, recount every atom. One missed oxygen is a common miss.", "The coefficients should be the smallest whole numbers that work."], "key": "A balanced equation has the same atom count for every element on both sides." }
+      ],
+      "tryIt": [
+        { "q": "Balance: H2 + O2 → H2O", "a": "2H2 + O2 → 2H2O. Four hydrogen atoms and two oxygen atoms on each side." },
+        { "q": "Why can you not change H2O to H2O2 to balance oxygen?", "a": "That changes the substance. Balancing uses coefficients, not new formulas." },
+        { "q": "Balance: N2 + H2 → NH3", "a": "N2 + 3H2 → 2NH3. Two nitrogen atoms and six hydrogen atoms on each side." },
+        { "q": "What does the coefficient 2 in 2H2O mean?", "a": "Two water molecules. It multiplies every atom in H2O." }
+      ]
+    }
+  }
+}

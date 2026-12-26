@@ -143,7 +143,8 @@ const OCR = (function () {
     sat: 5, saturday: 5, sabado: 5, sun: 6, sunday: 6, domingo: 6
   };
   const KINDS = [
-    { kind: 'homework', words: ['test', 'quiz', 'exam', 'due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'final', 'midterm', 'examen', 'prueba', 'tarea', 'proyecto', 'ensayo escrito'] },
+    { kind: 'test', words: ['test', 'quiz', 'exam', 'midterm', 'final', 'examen', 'prueba'] },
+    { kind: 'homework', words: ['due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'tarea', 'proyecto', 'ensayo escrito'] },
     { kind: 'game', words: ['game', 'vs', 'match', 'meet', 'tournament', 'scrimmage', 'invitational', 'partido', 'juego', 'torneo'] },
     { kind: 'practice', words: ['practice', 'rehearsal', 'lesson', 'training', 'workout', 'sectional', 'sectionals', 'practica', 'entrenamiento', 'ensayo'] },
     { kind: 'other', words: ['concert', 'recital', 'performance', 'show', 'meeting', 'trip', 'concierto', 'reunion'] }
@@ -370,7 +371,15 @@ const OCR = (function () {
 
 /* ---------- Screens: pick a photo, wait, confirm and edit, then save ---------- */
 
-const OCR_KIND_NAMES = [['homework', 'Homework or test'], ['practice', 'Practice or rehearsal'], ['game', 'Game or meet'], ['other', 'Other']];
+function ocrKindNames() {
+  return [
+    ['homework', Labels.t('homework')],
+    ['test', Labels.t('test')],
+    ['practice', Labels.t('practice')],
+    ['game', Labels.t('game')],
+    ['other', Labels.t('other')]
+  ];
+}
 
 function openScanSheet() {
   const s = { lang: 'eng' };
@@ -456,8 +465,8 @@ function scanItemError(it, index) {
   const n = index + 1;
   if (!it.title || !String(it.title).trim()) return 'Item ' + n + ' needs a name.';
   if (!Dates.valid(it.date)) return 'Item ' + n + ' needs a day.';
-  if (it.kind !== 'homework' && it.end && !it.start) return 'Item ' + n + ' needs a start time, or clear the end time.';
-  if (it.kind !== 'homework' && it.start && it.end && it.end <= it.start) return 'Item ' + n + ' end time needs to come after the start time.';
+  if (it.kind !== 'homework' && it.kind !== 'test' && it.end && !it.start) return 'Item ' + n + ' needs a start time, or clear the end time.';
+  if (it.kind !== 'homework' && it.kind !== 'test' && it.start && it.end && it.end <= it.start) return 'Item ' + n + ' end time needs to come after the start time.';
   return '';
 }
 
@@ -469,7 +478,9 @@ function saveScanItems(items) {
     if (!it.include || it.saved) return;
     const ok = it.kind === 'homework'
       ? Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: '', done: false, doneOn: '' })
-      : Store.saveEvent({
+      : it.kind === 'test'
+        ? Store.saveTest({ id: Store.uid(), title: it.title, subject: '', date: it.date, start: it.start || '', notes: '', done: false, doneOn: '' })
+        : Store.saveEvent({
         id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
         start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
       });
@@ -522,7 +533,7 @@ function openConfirmSheet(text, opts) {
       function drawCard(card, it, i) {
         clear(card);
         const kindSel = h('select', { class: 'input', onchange: function (e) { it.kind = e.target.value; drawCard(card, it, i); const sel = card.querySelector('select'); if (sel) sel.focus(); } },
-          OCR_KIND_NAMES.map(function (k) { return h('option', { value: k[0], selected: it.kind === k[0] }, k[1]); }));
+          ocrKindNames().map(function (k) { return h('option', { value: k[0], selected: it.kind === k[0] }, k[1]); }));
         card.appendChild(h('label', { class: 'switch-line' },
           h('input', { type: 'checkbox', class: 'box', checked: it.include, onchange: function (e) { it.include = e.target.checked; card.classList.toggle('off', !it.include); } }),
           h('span', null, 'Add item ' + (i + 1))));
@@ -531,7 +542,7 @@ function openConfirmSheet(text, opts) {
         card.appendChild(h('div', { class: 'two-col' },
           field(it.kind === 'homework' ? 'Due' : 'Day', h('input', { class: 'input', type: 'date', min: '2000-01-01', max: '2100-12-31', value: it.date, onchange: function (e) { it.date = e.target.value; } })),
           it.kind === 'homework' ? null : field('Starts', h('input', { class: 'input', type: 'time', value: it.start, onchange: function (e) { it.start = e.target.value; } }))));
-        if (it.kind !== 'homework') {
+        if (it.kind !== 'homework' && it.kind !== 'test') {
           card.appendChild(field('Ends', h('input', { class: 'input', type: 'time', value: it.end, onchange: function (e) { it.end = e.target.value; } })));
         }
         if (it.dateNote) card.appendChild(h('p', { class: 'small-note' }, it.dateNote));

@@ -6,12 +6,14 @@ const UI = {
   selDay: null,
   det: { mode: 'home' },
   timerId: null,
+  focusTimerId: null,
   reviewDraft: null,
   reviewKey: ''
 };
 
 function stopTimer() {
   if (UI.timerId) { clearInterval(UI.timerId); UI.timerId = null; }
+  if (UI.focusTimerId) { clearInterval(UI.focusTimerId); UI.focusTimerId = null; }
 }
 
 /* Drops drafts that belong to the previous dataset. Call after erase or a saved restore. */
@@ -22,6 +24,7 @@ function resetPlannerUi() {
   UI.det = { mode: 'home' };
   UI.reviewDraft = null;
   UI.reviewKey = '';
+  if (typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
 }
 
 /* Subject names are student text, so the map cannot use Object's built-in keys. */
@@ -65,6 +68,38 @@ function taskRow(t, today) {
   row.appendChild(check);
   row.appendChild(main);
   return row;
+}
+
+function testRow(t, today) {
+  const days = Dates.diff(today, t.date);
+  return h('button', { class: 'row event test', type: 'button', onclick: function () { openTestSheet(t.id); } },
+    h('span', { class: 'event-icon' }, icon('flag', 26)),
+    h('span', { class: 'row-main-static' },
+      h('span', { class: 'row-title' }, t.title),
+      h('span', { class: 'row-sub' },
+        t.subject ? h('span', { class: 'tag blue' }, t.subject) : null,
+        h('span', { class: 'tag warm' }, Labels.countdown(days)),
+        t.start ? h('span', { class: 'tag' }, Dates.time(t.start)) : null)));
+}
+
+function sessionRow(row, today) {
+  const s = row.session;
+  return h('div', { class: 'row task' + (s.done ? ' done' : '') },
+    h('button', {
+      class: 'check' + (s.done ? ' on' : ''), type: 'button',
+      'aria-label': (s.done ? 'Mark not done: ' : 'Mark done: ') + s.title,
+      onclick: function () {
+        const nowDone = !s.done;
+        Store.setSessionDone(row.test.id, s.id, nowDone);
+        if (nowDone) Store.markTonight('session:' + s.id);
+        App.refresh();
+      }
+    }, icon('check', 26)),
+    h('button', { class: 'row-main', type: 'button', onclick: function () { openTestSheet(row.test.id); } },
+      h('span', { class: 'row-title' }, s.title + ': ' + row.test.title),
+      h('span', { class: 'row-sub' },
+        h('span', { class: 'tag blue' }, 'Study session'),
+        h('span', { class: 'tag' }, Dates.label(s.date, today)))));
 }
 
 function eventRow(e, day) {
@@ -139,6 +174,78 @@ function coachLine(done, total) {
   return done === 0 ? none[dayNum] : some[dayNum];
 }
 
+function weekStrip(root) {
+  const today = Dates.today();
+  const days = Plan.weekDays();
+  root.appendChild(h('section', { class: 'card week-glance' },
+    h('h2', { class: 'card-title' }, 'This week'),
+    h('div', { class: 'glance', role: 'list' }, days.map(function (d, i) {
+      const count = Plan.dayCount(d);
+      return h('button', {
+        class: 'glance-day' + (d === today ? ' today' : ''), type: 'button', role: 'listitem',
+        'aria-label': Dates.long(d) + ', ' + plural(count, 'item'),
+        onclick: function () { UI.weekStart = Dates.monday(today); UI.selDay = d; App.go('week'); }
+      }, h('span', { class: 'glance-name' }, Dates.DAYS[i]), h('span', { class: 'glance-num' }, String(count)));
+    }))));
+}
+
+function tonightCard() {
+  const items = Plan.tonightItems();
+  const streak = Store.streakNow();
+  const card = h('section', { class: 'card tonight-card' },
+    h('div', { class: 'tonight-head' },
+      h('h2', { class: 'card-title' }, Labels.t('tonight')),
+      h('p', { class: 'streak-pill' }, streak.alive ? streak.count + '-day streak' : 'Start a streak tonight')),
+    h('p', { class: 'block-note' }, 'One small doable action. Finish at least one to keep the streak.'));
+  items.forEach(function (it) {
+    const done = Store.tonightDone(it.id);
+    card.appendChild(h('button', {
+      class: 'tonight-item' + (done ? ' done' : ''), type: 'button',
+      onclick: function () {
+        if (it.kind === 'session') {
+          Store.setSessionDone(it.testId, it.sessionId, true);
+          Store.markTonight(it.id);
+        } else if (it.kind === 'task') {
+          Store.setTaskDone(it.taskId, true);
+          Store.markTonight(it.id);
+        } else if (it.kind === 'mistakes') {
+          App.go('study');
+          return;
+        } else if (it.kind === 'focus') {
+          App.go('detective');
+          return;
+        }
+        App.refresh();
+      }
+    }, h('span', { class: 'check' + (done ? ' on' : '') }, icon('check', 22)), h('span', { class: 'row-main-static' },
+      h('span', { class: 'row-title' }, it.title),
+      h('span', { class: 'row-sub' }, h('span', { class: 'tag' }, it.note)))));
+  });
+  return card;
+}
+
+function comingUpList() {
+  const items = Plan.comingUp(8);
+  if (!items.length) return null;
+  return section(Labels.t('coming'), 'Tests and major deadlines, soonest first.', items.map(function (it) {
+    return h('button', {
+      class: 'row event ' + (it.kind === 'test' ? 'test' : it.kind), type: 'button',
+      onclick: function () {
+        if (it.kind === 'test') openTestSheet(it.id);
+        else if (it.kind === 'homework') openTaskSheet(it.id);
+        else openEventSheet(it.id, it.date);
+      }
+    },
+      h('span', { class: 'event-icon' }, icon(it.kind === 'game' ? 'trophy' : 'flag', 26)),
+      h('span', { class: 'row-main-static' },
+        h('span', { class: 'row-title' }, it.title),
+        h('span', { class: 'row-sub' },
+          it.subject ? h('span', { class: 'tag blue' }, it.subject) : null,
+          h('span', { class: 'tag warm' }, Labels.dayCount(it.days)),
+          h('span', { class: 'tag' }, Dates.label(it.date, Dates.today())))));
+  }));
+}
+
 function renderToday(root) {
   const today = Dates.today();
   const tasks = Store.data.tasks;
@@ -149,9 +256,9 @@ function renderToday(root) {
   const total = todo.length + lateTasks.length;
   const done = todo.filter(function (t) { return t.done; }).length;
   const events = Store.eventsOn(today);
-  const coming = tasks.filter(function (t) {
-    return !t.done && t.due > today && t.due <= Dates.add(today, 3);
-  }).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; }).slice(0, 3);
+  const testsToday = Store.testsOn(today);
+  const sessions = Store.sessionsOn(today);
+  const next = Plan.nextTest();
   const name = Store.data.profile.name;
 
   root.appendChild(h('section', { class: 'hero' },
@@ -163,23 +270,47 @@ function renderToday(root) {
       h('span', { class: 'ring-num' }, done + '/' + total)),
     h('p', { class: 'hero-count' }, total ? done + ' of ' + total + ' done' : 'Nothing due today')));
 
+  if (next) {
+    root.appendChild(h('button', { class: 'countdown-banner', type: 'button', onclick: function () { openTestSheet(next.id); } },
+      h('span', { class: 'countdown-kicker' }, next.title),
+      h('strong', null, Plan.countdownText(next))));
+  }
+
+  if (Store.data.flags.sampleWeek) {
+    root.appendChild(h('div', { class: 'sample-bar' },
+      h('p', null, 'This is a sample week. Clear it when you want to start your own.'),
+      h('button', {
+        class: 'btn btn-secondary slim', type: 'button',
+        onclick: function () { Store.clearSample(); App.refresh(true); toastIfSaved('Sample week cleared.'); }
+      }, 'Clear sample data')));
+  }
+
+  weekStrip(root);
+  root.appendChild(tonightCard());
   root.appendChild(shareWeekButton());
 
-  if (!total && !events.length && !coming.length) {
+  if (!total && !events.length && !testsToday.length && !sessions.length && !next) {
     root.appendChild(h('div', { class: 'empty' },
-      h('p', null, 'Nothing planned yet. Tap the orange + to add your first thing. Your week is on the Calendar tab at the bottom.')));
+      h('p', null, 'Nothing planned yet. Try a sample week, or tap the orange + to add your first thing.'),
+      h('button', {
+        class: 'btn btn-primary', type: 'button',
+        onclick: function () { Store.loadSample(Plan.sampleWeek(Store.levelPref())); App.refresh(true); toastIfSaved('Sample week loaded.'); }
+      }, 'Try a sample week')));
     return;
   }
 
+  if (testsToday.length) root.appendChild(section(Labels.college() ? 'Exams today' : 'Tests today', '', testsToday.map(function (t) { return testRow(t, today); })));
+  if (sessions.length) root.appendChild(section('Study sessions today', '', sessions.map(function (row) { return sessionRow(row, today); })));
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, today); })));
-  if (todo.length) root.appendChild(section('To do today', '', todo.map(function (t) { return taskRow(t, today); })));
+  if (todo.length) root.appendChild(section(Labels.t('dueToday'), '', todo.map(function (t) { return taskRow(t, today); })));
   if (lateTasks.length) {
     root.appendChild(section('Running late', 'Miss a day? Turn the page and keep going. Pick one and start.',
       lateTasks.map(function (t) { return taskRow(t, today); }), 'late-block'));
   }
-  if (coming.length) root.appendChild(section('Coming up', '', coming.map(function (t) { return taskRow(t, today); })));
-  if (!events.length && !todo.length && !lateTasks.length) {
-    root.insertBefore(h('div', { class: 'empty small' }, h('p', null, 'Nothing on today. Enjoy it, or get ahead on what is coming up.')), root.children[1]);
+  const coming = comingUpList();
+  if (coming) root.appendChild(coming);
+  if (!events.length && !todo.length && !lateTasks.length && !testsToday.length && !sessions.length) {
+    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on today. Enjoy it, or get ahead on what is coming up.')));
   }
 }
 
@@ -200,7 +331,10 @@ function renderWeek(root) {
       if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else nOther++;
     });
   });
+  let nTests = 0;
+  days.forEach(function (d) { nTests += Store.testsOn(d).length; });
   const parts = [];
+  if (nTests) parts.push(plural(nTests, Labels.college() ? 'exam' : 'test'));
   if (nTasks) parts.push(plural(nTasks, 'task'));
   if (nPractice) parts.push(plural(nPractice, 'practice'));
   if (nGames) parts.push(plural(nGames, 'game'));
@@ -220,9 +354,10 @@ function renderWeek(root) {
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', 'data-k': 'week-next', onclick: function () { go(1, 'week-next'); } }, icon('right'))));
 
   root.appendChild(shareWeekButton());
+  root.appendChild(scheduleLinksCard());
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
-    const count = Store.tasksDueOn(d).length + Store.eventsOn(d).length;
+    const count = Plan.dayCount(d);
     const dots = [];
     for (let k = 0; k < Math.min(count, 4); k++) dots.push(h('span', { class: 'dot' }));
     return h('button', {
@@ -243,15 +378,20 @@ function renderWeek(root) {
   const sel = UI.selDay;
   const events = Store.eventsOn(sel);
   const tasks = sortTasks(Store.tasksDueOn(sel));
+  const tests = Store.testsOn(sel);
+  const sessions = Store.sessionsOn(sel);
   root.appendChild(h('h2', { class: 'block-title day-title' }, sel === today ? 'Today, ' + Dates.short(sel) : Dates.long(sel)));
+  if (tests.length) root.appendChild(section(Labels.college() ? 'Exams' : 'Tests', '', tests.map(function (t) { return testRow(t, today); })));
+  if (sessions.length) root.appendChild(section('Study sessions', '', sessions.map(function (row) { return sessionRow(row, today); })));
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, sel); })));
-  if (tasks.length) root.appendChild(section('Homework due', '', tasks.map(function (t) { return taskRow(t, today); })));
-  if (!events.length && !tasks.length) {
+  if (tasks.length) root.appendChild(section(Labels.t('dueWeek'), '', tasks.map(function (t) { return taskRow(t, today); })));
+  if (!events.length && !tasks.length && !tests.length && !sessions.length) {
     root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
 
   const calItems = [];
   events.forEach(function (e) { calItems.push({ kind: 'event', event: e, day: sel, title: e.title }); });
+  tests.forEach(function (t) { calItems.push({ kind: 'test', test: t, title: t.title }); });
   tasks.forEach(function (t) { calItems.push({ kind: 'task', task: t, title: t.title }); });
   if (calItems.length) {
     const googleFirst = preferGoogleCalendar();
@@ -354,7 +494,91 @@ function historyCard() {
   }));
 }
 
+function focusElapsed(f) {
+  return f.accumMs + (f.state === 'running' ? Math.max(0, Date.now() - f.startedAt) : 0);
+}
+
+function focusLeft(f) {
+  const total = f.mode === 'break' ? 5 * 60000 : 25 * 60000;
+  return Math.max(0, total - focusElapsed(f));
+}
+
+function renderFocusCard(root) {
+  let f = Store.data.focus || { mode: 'focus', state: 'ready', startedAt: 0, accumMs: 0, breakOn: false, logged: false };
+  if (f.state === 'running' && focusLeft(f) <= 0) {
+    f = { mode: f.mode, state: 'paused', startedAt: 0, accumMs: f.mode === 'break' ? 5 * 60000 : 25 * 60000, breakOn: f.breakOn, logged: f.logged };
+    Store.setFocus(f);
+  }
+  const left = focusLeft(f);
+  const digits = h('div', { class: 'digits', role: 'timer', 'aria-label': 'Focus time left' }, clockText(left));
+  const tick = function () {
+    const cur = Store.data.focus || f;
+    digits.textContent = clockText(focusLeft(cur));
+    if (cur.state === 'running' && focusLeft(cur) <= 0) {
+      Store.setFocus({ mode: cur.mode, state: 'paused', startedAt: 0, accumMs: cur.mode === 'break' ? 5 * 60000 : 25 * 60000, breakOn: cur.breakOn, logged: cur.logged });
+      App.refresh();
+    }
+  };
+  const card = h('section', { class: 'card timer-card focus-card' },
+    h('h2', { class: 'card-title' }, f.mode === 'break' ? '5-minute break' : '25-minute focus'),
+    h('p', { class: 'sheet-text' }, 'A short block next to Time Detective. Pause or reset any time.'),
+    digits,
+    h('p', { class: 'timer-state' }, f.state === 'running' ? 'Running. You can lock your phone.' : f.state === 'paused' ? 'Paused.' : 'Ready when you are.'));
+  const controls = h('div', { class: 'timer-controls' });
+  if (f.state !== 'running') {
+    controls.appendChild(h('button', {
+      class: 'btn btn-primary big', type: 'button',
+      onclick: function () {
+        Store.setFocus({ mode: f.mode, state: 'running', startedAt: Date.now(), accumMs: f.accumMs, breakOn: f.breakOn, logged: f.logged });
+        App.refresh();
+      }
+    }, icon('play', 24), f.state === 'paused' ? 'Resume' : 'Start'));
+  } else {
+    controls.appendChild(h('button', {
+      class: 'btn btn-secondary big', type: 'button',
+      onclick: function () {
+        Store.setFocus({ mode: f.mode, state: 'paused', startedAt: 0, accumMs: focusElapsed(f), breakOn: f.breakOn, logged: f.logged });
+        App.refresh();
+      }
+    }, icon('pause', 24), 'Pause'));
+  }
+  controls.appendChild(h('button', {
+    class: 'btn btn-quiet big', type: 'button',
+    onclick: function () {
+      Store.setFocus({ mode: 'focus', state: 'ready', startedAt: 0, accumMs: 0, breakOn: f.breakOn, logged: false });
+      App.refresh();
+    }
+  }, 'Reset'));
+  card.appendChild(controls);
+  card.appendChild(h('button', {
+    class: 'switch' + (f.breakOn ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': f.breakOn ? 'true' : 'false',
+    onclick: function () {
+      Store.setFocus({ mode: f.mode, state: f.state, startedAt: f.startedAt, accumMs: f.accumMs, breakOn: !f.breakOn, logged: f.logged });
+      App.refresh();
+    }
+  }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Offer a 5-minute break after')));
+  if (f.mode === 'focus' && focusElapsed(f) >= 25 * 60000 && !f.logged) {
+    card.appendChild(h('button', {
+      class: 'btn btn-primary', type: 'button',
+      onclick: function () {
+        Store.markTonight('focus');
+        if (f.breakOn) Store.setFocus({ mode: 'break', state: 'ready', startedAt: 0, accumMs: 0, breakOn: true, logged: true });
+        else Store.setFocus({ mode: 'focus', state: 'ready', startedAt: 0, accumMs: 0, breakOn: f.breakOn, logged: true });
+        App.refresh();
+        toastIfSaved('Focus session logged. Nice work.');
+      }
+    }, 'Log this session'));
+  }
+  if (f.mode === 'break' && focusElapsed(f) >= 5 * 60000) {
+    card.appendChild(h('p', { class: 'sheet-text' }, 'Break is done. Ready for another focus block?'));
+  }
+  root.appendChild(card);
+  tick();
+  if (f.state === 'running') UI.focusTimerId = setInterval(tick, 400);
+}
+
 function renderDetectiveHome(root) {
+  renderFocusCard(root);
   root.appendChild(h('div', { class: 'steps' },
     ['Guess', 'Clock', 'Compare'].map(function (s, i) {
       return h('span', { class: 'step' }, h('b', null, String(i + 1)), s);
@@ -538,6 +762,7 @@ function renderResult(root) {
 
 function renderDetective(root) {
   if (Store.data.activeCase) { renderTimer(root); return; }
+  if (UI.det.mode === 'home' || !UI.det.mode) { renderDetectiveHome(root); return; }
   if (UI.det.mode === 'guess') renderDetectiveGuess(root);
   else if (UI.det.mode === 'result') renderResult(root);
   else renderDetectiveHome(root);

@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "bio-cells",
+  "subject": "Biology",
+  "title": "Cell parts that matter",
+  "level": "Middle and high school biology",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "Cells are the smallest living units. Learn the jobs of the main parts and you can read most cell diagrams on a quiz.",
+      "sections": [
+        { "heading": "The control center", "body": ["The nucleus holds DNA, the instructions for the cell. Plant and animal cells both have a nucleus.", "Prokaryotes, like bacteria, have DNA but no nucleus."], "key": "Nucleus: holds DNA. Bacteria have DNA with no nucleus." },
+        { "heading": "Energy and walls", "body": ["Mitochondria release energy from food. Chloroplasts in plant cells capture light for photosynthesis.", "The cell membrane controls what enters and leaves. Plant cells also have a stiff cell wall."], "key": "Mitochondria: energy. Chloroplast: photosynthesis. Membrane: gatekeeper." },
+        { "heading": "Plant vs animal", "body": ["Plant cells have a cell wall, chloroplasts, and a large central vacuole. Animal cells do not.", "Both have a membrane, cytoplasm, nucleus, and mitochondria."], "key": "Cell wall, chloroplasts, and a big vacuole point to a plant cell." }
+      ],
+      "tryIt": [
+        { "q": "Which part holds DNA in a plant cell?", "a": "The nucleus." },
+        { "q": "Which part releases energy from food?", "a": "The mitochondrion." },
+        { "q": "Name two parts a plant cell has that an animal cell does not.", "a": "A cell wall and chloroplasts. A large central vacuole is also a plant feature." },
+        { "q": "Do bacteria have a nucleus?", "a": "No. Bacteria are prokaryotes. They have DNA but no nucleus." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "math-linear",
+  "subject": "Math",
+  "title": "Linear equations and slope",
+  "level": "Algebra",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A linear equation makes a straight line. Slope tells how steep it is. The intercept tells where it starts.",
+      "sections": [
+        { "heading": "Slope is rise over run", "body": ["Slope m = (y2 - y1) / (x2 - x1). Rise is the change in y. Run is the change in x.", "A positive slope goes up as you move right. A negative slope goes down."], "key": "m = (y2 - y1) / (x2 - x1)" },
+        { "heading": "Slope-intercept form", "body": ["y = mx + b. m is the slope. b is the y-intercept, where the line crosses the y-axis.", "To graph, plot b on the y-axis, then use the slope to find the next point."], "key": "y = mx + b. Start at b, then follow the slope." },
+        { "heading": "Solving for x", "body": ["Undo addition or subtraction first, then undo multiplication or division.", "Whatever you do to one side, do to the other."], "key": "Keep both sides equal. Undo + or - first, then × or ÷." }
+      ],
+      "tryIt": [
+        { "q": "Find the slope between (1, 2) and (3, 8).", "a": "3. Rise is 6 and run is 2, so 6/2 = 3." },
+        { "q": "In y = 2x + 5, what is the y-intercept?", "a": "5. The line crosses the y-axis at (0, 5)." },
+        { "q": "Solve 3x + 6 = 18.", "a": "x = 4. Subtract 6 to get 3x = 12, then divide by 3." },
+        { "q": "Does a negative slope rise or fall as x increases?", "a": "It falls. y decreases as x increases." }
+      ]
+    }
+  }
+}

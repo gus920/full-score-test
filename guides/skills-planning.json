@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "skills-planning",
+  "subject": "Executive functioning",
+  "title": "Plan a week you can finish",
+  "level": "Any grade",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A plan fails when it is a wish list. A plan works when it names the next small action, the day, and a time guess.",
+      "sections": [
+        { "heading": "Dump, then sort", "body": ["Write every due date, practice, and test in one place. Full Score is that place.", "Then sort: today, this week, later. Do not keep the whole list in your head."], "key": "Get it out of your head and onto the week." },
+        { "heading": "Guess the time", "body": ["Give each task a minute guess. Time Detective checks the guess later.", "If a task is huge, split it: outline today, draft tomorrow."], "key": "Guess the minutes. Split anything that will not fit tonight." },
+        { "heading": "Tonight's 10 minutes", "body": ["Start with one small action you can finish. Momentum beats a perfect plan.", "At the end of the week, keep one habit and change one habit."], "key": "Start with one small finish. Review the week and change one thing." }
+      ],
+      "tryIt": [
+        { "q": "What is the first step when the week feels crowded?", "a": "Write every due date, practice, and test in one place." },
+        { "q": "What should you do with a huge assignment?", "a": "Split it into smaller steps on different days." },
+        { "q": "Why guess how long a task will take?", "a": "The guess, checked against the clock, shows where your time really goes." },
+        { "q": "What is a good first move tonight?", "a": "One small action you can finish in about 10 minutes." }
+      ]
+    }
+  }
+}

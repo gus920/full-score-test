@@ -2,7 +2,7 @@
 /* Privacy Policy, Terms of Use and About. Plain data: each page is a list of sections,
    each section has a heading and short paragraphs. Pages are built with the safe DOM helpers. */
 
-const LEGAL_UPDATED = 'December 8, 2026';
+const LEGAL_UPDATED = 'December 26, 2026';
 
 function antiScamLine() {
   return APP_SHORT_NAME + ' never asks for your password, payment, or personal info. The only official site is gusexperience.org.';
@@ -16,7 +16,7 @@ const LEGAL_PAGES = {
         'What-A-Rush Media LLC, doing business as The GUS Experience, makes ' + APP_NAME + '. You can reach us only through gusexperience.org.'
       ] },
       { h: 'What the app does with your information', p: [
-        'Everything you type stays on this phone. That means your name, sport, homework, practices, games, notes, reviews and Time Detective cases. The app saves them in the browser storage for this app.',
+        'Everything you type stays on this phone. That means your name, sport, student level, theme, homework, tests, study plans, practices, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
         'We do not have accounts. We do not receive, collect, copy, store, sell, share or look at what you type.',
         'There are no ads, no analytics, no trackers and no cookies. No code, fonts or images load from other sites. The photo reader is open source code (Tesseract.js) that is stored with the app and runs on your phone.',
         'The app also keeps a copy of its own files on your phone so it can open with no internet.'
@@ -33,6 +33,8 @@ const LEGAL_PAGES = {
       ] },
       { h: 'Photos', p: [
         'Snap a schedule reads the words in a photo right on your phone. The photo is never uploaded, never sent to us and never saved by the app. Only the items you check and save are kept, like anything else you type.',
+        'Import a calendar file reads an .ics file on this phone. The file is not uploaded. Only the events you pick and save are kept.',
+        'Saved schedule links stay on this phone. If you tap a link, that website opens and has its own privacy policy. We never see the link.',
         'The app asks for the camera only through your phone\'s normal photo picker. It cannot see your camera or photos any other way.'
       ] },
       { h: 'Calendar files and Google Calendar', p: [
@@ -42,6 +44,7 @@ const LEGAL_PAGES = {
       ] },
       { h: 'Share my week with a parent', p: [
         'Share my week writes a short summary on your phone. It leaves the phone only if you choose to share, copy, or text it. The app you send it with then gets the message. We never see it.',
+        'Share week image draws a picture of the week on this phone. It leaves the phone only if you share or download it. We never see it.',
         'The summary can include your first name if you typed one, plus dates, titles, whether homework is done, the sport, and times. It does not include homework notes, the location field, reviews, or Time Detective cases. Titles and sport names are included as you typed them, so leave private details out of those.'
       ] },
       { h: 'Make it my sport', p: [
@@ -133,7 +136,7 @@ const LEGAL_PAGES = {
         'Full Score and The GUS Experience are trademarks of What-A-Rush Media LLC.',
         'Built with plain HTML, CSS and JavaScript. Nothing loads from other sites.',
         'The photo reader uses Tesseract.js and Tesseract language data, open source under the Apache License 2.0. The license files are in the app folder vendor/ocr.',
-        'Study guides marked Sample were written with the help of an AI writing tool (Claude) and are checked by Coach Gus.'
+        'Study guides are written for student practice and checked by Coach Gus. Flashcards, quizzes, and readiness scores stay on this phone.'
       ] }
     ]
   }

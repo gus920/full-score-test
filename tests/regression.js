@@ -206,9 +206,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v14::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v14::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v14::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v15::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v15::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v15::/full-score-test/') === 0);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
 
@@ -258,7 +258,83 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.3.7');
+eq('app version', APP_VERSION, '1.4.0');
+
+/* 18. Tests, study plans, streak, college level, and schema 1 backups. */
+(function () {
+  const dates = Store.sessionDates('2026-12-26', '2027-01-02');
+  eq('four session dates', dates.length, 4);
+  eq('learn starts today', dates[0], '2026-12-26');
+  eq('final review is the day before', dates[3], '2027-01-01');
+  const saved = Store.saveTest({ id: 'exam1', title: 'Chemistry midterm', subject: 'Chemistry', date: '2027-01-02', start: '', notes: '', done: false, doneOn: '' });
+  check('test saved with 4 sessions', !!(saved && saved.sessions && saved.sessions.length === 4));
+  eq('session 1 is Learn', saved.sessions[0].title, 'Learn');
+  eq('session 4 is Final review', saved.sessions[3].title, 'Final review');
+  Store.markStudyDay();
+  check('streak starts at 1', Store.streakNow().count === 1);
+  const exported = Store.parseBackup(Store.exportJson());
+  check('backup keeps the test', exported.ok && exported.data.tests.length >= 1);
+  check('backup keeps the streak', exported.ok && exported.data.streak.count === 1);
+  const old = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 1,
+    profile: { name: 'Ana', sports: '', welcomed: true },
+    tasks: [], events: [], cases: [], reviews: {}
+  }));
+  check('schema 1 backup still restores', old.ok === true && Array.isArray(old.data.tests));
+  Store.setLevel('college');
+  eq('college level sticks', Store.levelPref(), 'college');
+  check('college hides parent share by default', Store.parentShareOn() === false);
+  check('college sport prompt needs no parent gate', SportPrompt.allowed() === true);
+  Store.setParentShare(true);
+  check('college can turn mentor share back on', Store.parentShareOn() === true);
+  Store.setLevel('high');
+  check('high school shows parent share', Store.parentShareOn() === true);
+  const sample = Plan.sampleWeek('college');
+  check('college sample has an exam', sample.tests[0].title.indexOf('midterm') >= 0);
+  check('college sample keeps practice', sample.events.some(function (e) { return e.type === 'practice'; }));
+  check('college sample keeps a game', sample.events.some(function (e) { return e.type === 'game'; }));
+  eq('college still labels Practice', (Store.setLevel('college'), Labels.t('practice')), 'Practice');
+  eq('college still labels Game', Labels.t('game'), 'Game');
+  Store.setLevel('high');
+  const ready = Plan.readiness('chem-gas-laws', 6, 4);
+  check('readiness is a percent', ready.pct >= 0 && ready.pct <= 100);
+})();
+
+/* 19. Saved schedule links and on-device ics import. */
+(function () {
+  check('javascript url is rejected', Store.cleanUrl('javascript:alert(1)') === '');
+  check('https link is kept', Store.cleanUrl('https://example.com/team') === 'https://example.com/team');
+  const saved = Store.saveLink({ id: 'lnk1', label: 'TeamSnap', url: 'https://go.teamsnap.com/team' });
+  check('schedule link saved', !!(saved && saved.url.indexOf('https://') === 0));
+  check('bad link is refused', Store.saveLink({ id: 'lnk2', label: 'Bad', url: 'javascript:alert(1)' }) === null);
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART:20261228T160000',
+    'DTEND:20261228T173000',
+    'SUMMARY:Practice',
+    'LOCATION:Main gym',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;VALUE=DATE:20261230',
+    'SUMMARY:Game vs Lakeview',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+  const parsed = IcsImport.parse(ics);
+  eq('ics finds two events', parsed.events.length, 2);
+  eq('practice auto type', parsed.events[0].kind, 'practice');
+  eq('game auto type', parsed.events[1].kind, 'game');
+  eq('practice start', parsed.events[0].start, '16:00');
+  eq('practice location', parsed.events[0].location, 'Main gym');
+  const imported = IcsImport.importEvents(parsed.events);
+  eq('imported both events', imported.saved, 2);
+  const backup = Store.parseBackup(Store.exportJson());
+  check('backup keeps schedule links', backup.ok && backup.data.links.length >= 1);
+  check('backup keeps imported events', backup.ok && backup.data.events.length >= 2);
+  Store.eraseAll();
+  eq('erase clears links', (Store.data.links || []).length, 0);
+})();
 
 if (__fails) {
   console.error(__fails + ' failed, ' + __passed + ' passed');

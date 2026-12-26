@@ -80,13 +80,13 @@ function isPrivateHost(hostname) {
 }
 
 const Store = (function () {
-  const SCHEMA = 1;
+  const SCHEMA = 2;
   const MARKER = 'full-score';
   const OLD_MARKERS = ['gus-game-plan'];
   /* Big enough for every list the app allows, including long notes in several languages.
      Export and restore both use this same byte count. 64 MiB. */
   const MAX_BACKUP_BYTES = 64 * 1048576;
-  const LIMITS = { title: 120, name: 40, note: 1000, short: 60, tasks: 3000, events: 3000, cases: 3000, reviews: 300, skips: 400, minutes: 1440 };
+  const LIMITS = { title: 120, name: 40, note: 1000, short: 60, tasks: 3000, events: 3000, tests: 400, cases: 3000, reviews: 300, skips: 400, minutes: 1440, mistakes: 80, guides: 200, links: 20, url: 500 };
   const DEMO = new URLSearchParams(location.search).get('demo') === '1' && isPrivateHost(location.hostname);
   const KEY = DEMO ? 'gusgameplan.demo' : 'gusgameplan';
   const BACKUP_KEY = 'gusgameplan.corrupt';
@@ -95,7 +95,15 @@ const Store = (function () {
   /* Control characters and text direction tricks. Tab and new line are handled separately. */
   /* Study tab: the "My thing" picker. Flags that may be saved. */
   const THINGS = ['basketball', 'hockey', 'track', 'volleyball', 'soccer', 'golf', 'tennis', 'music', 'other'];
-  const FLAG_KEYS = ['offlineToast', 'sportPrompts', 'age13'];
+  const LEVELS = ['middle', 'high', 'college'];
+  const THEMES = ['navy', 'forest', 'sunset'];
+  const FLAG_KEYS = ['offlineToast', 'sportPrompts', 'age13', 'sampleWeek'];
+  const SESSION_STEPS = [
+    { step: 1, kind: 'learn', title: 'Learn' },
+    { step: 2, kind: 'practice', title: 'Practice' },
+    { step: 3, kind: 'fix', title: 'Fix mistakes' },
+    { step: 4, kind: 'review', title: 'Final review' }
+  ];
   const BAD_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]/g;
 
   let data = null;
@@ -111,13 +119,19 @@ const Store = (function () {
   function defaults() {
     return {
       schema: SCHEMA,
-      profile: { name: '', sports: '', welcomed: false, thing: '', thingOther: '', calendar: 'google', lang: 'en' },
+      profile: { name: '', sports: '', welcomed: false, thing: '', thingOther: '', calendar: 'google', lang: 'en', level: 'high', theme: 'navy', parentShare: true },
       tasks: [],
       events: [],
+      tests: [],
       cases: [],
       reviews: {},
       activeCase: null,
-      flags: { offlineToast: false, sportPrompts: false, age13: false }
+      flags: { offlineToast: false, sportPrompts: false, age13: false, sampleWeek: false },
+      streak: { count: 0, lastDay: '', longest: 0 },
+      tonight: { date: '', done: [] },
+      guides: {},
+      focus: null,
+      links: []
     };
   }
 
@@ -154,6 +168,38 @@ const Store = (function () {
     return Math.min(max, Math.max(min, Math.round(v)));
   }
 
+  /* Four study days from the day the plan is made through the day before the test.
+     A test today or tomorrow keeps every session on today so the student can still start. */
+  function sessionDates(from, testDate) {
+    const start = Dates.valid(from) ? from : Dates.today();
+    if (!Dates.valid(testDate)) return [start, start, start, start];
+    const until = Dates.diff(start, testDate);
+    if (until <= 0) return [start, start, start, start];
+    const last = until === 1 ? start : Dates.add(testDate, -1);
+    const span = Math.max(0, Dates.diff(start, last));
+    const offs = [0, Math.round(span / 3), Math.round(2 * span / 3), span];
+    for (let i = 1; i < 4; i++) if (offs[i] < offs[i - 1]) offs[i] = offs[i - 1];
+    return offs.map(function (n) { return Dates.add(start, n); });
+  }
+
+  function buildSessions(testDate, from, previous) {
+    const dates = sessionDates(from, testDate);
+    const prev = Array.isArray(previous) ? previous : [];
+    return SESSION_STEPS.map(function (meta, i) {
+      const old = prev.filter(function (s) { return s && s.step === meta.step; })[0];
+      const done = !!(old && old.done);
+      return {
+        id: old && cleanId(old.id) ? old.id : uid(),
+        step: meta.step,
+        kind: meta.kind,
+        title: meta.title,
+        date: dates[i],
+        done: done,
+        doneOn: done && Dates.valid(old.doneOn) ? old.doneOn : (done ? Dates.today() : '')
+      };
+    });
+  }
+
   function cleanTask(t) {
     const title = str(own(t, 'title'), LIMITS.title);
     const due = own(t, 'due');
@@ -168,7 +214,8 @@ const Store = (function () {
       est: whole(own(t, 'est'), 0, LIMITS.minutes, 0),
       notes: str(own(t, 'notes'), LIMITS.note, true),
       done: done,
-      doneOn: done && Dates.valid(doneOn) ? doneOn : ''
+      doneOn: done && Dates.valid(doneOn) ? doneOn : '',
+      sample: own(t, 'sample') === true
     };
   }
 
@@ -209,7 +256,157 @@ const Store = (function () {
       days: repeat ? days.sort() : [],
       skips: skips,
       home: own(e, 'home') === 'away' ? 'away' : 'home',
-      location: str(own(e, 'location'), LIMITS.short)
+      location: str(own(e, 'location'), LIMITS.short),
+      sample: own(e, 'sample') === true
+    };
+  }
+
+  function cleanSession(s, fallbackDate) {
+    const step = whole(own(s, 'step'), 1, 4, 0);
+    if (step < 1) return null;
+    const meta = SESSION_STEPS[step - 1];
+    const date = Dates.valid(own(s, 'date')) ? own(s, 'date') : fallbackDate;
+    if (!Dates.valid(date)) return null;
+    const done = own(s, 'done') === true;
+    const doneOn = own(s, 'doneOn');
+    return {
+      id: cleanId(own(s, 'id')) || uid(),
+      step: step,
+      kind: meta.kind,
+      title: meta.title,
+      date: date,
+      done: done,
+      doneOn: done && Dates.valid(doneOn) ? doneOn : ''
+    };
+  }
+
+  function cleanTest(t) {
+    const title = str(own(t, 'title'), LIMITS.title);
+    const date = own(t, 'date');
+    if (!title || !Dates.valid(date)) return null;
+    const done = own(t, 'done') === true;
+    const doneOn = own(t, 'doneOn');
+    const startIn = own(t, 'start');
+    const rawSessions = own(t, 'sessions');
+    let sessions = [];
+    if (Array.isArray(rawSessions)) {
+      rawSessions.slice(0, 8).forEach(function (s) {
+        const clean = cleanSession(s, date);
+        if (clean && !sessions.some(function (x) { return x.step === clean.step; })) sessions.push(clean);
+      });
+    }
+    if (sessions.length < 4) sessions = buildSessions(date, Dates.today(), sessions);
+    sessions.sort(function (a, b) { return a.step - b.step; });
+    return {
+      id: cleanId(own(t, 'id')) || uid(),
+      title: title,
+      subject: str(own(t, 'subject'), LIMITS.short),
+      date: date,
+      start: Dates.validTime(startIn) ? startIn : '',
+      notes: str(own(t, 'notes'), LIMITS.note, true),
+      done: done,
+      doneOn: done && Dates.valid(doneOn) ? doneOn : '',
+      sample: own(t, 'sample') === true,
+      sessions: sessions
+    };
+  }
+
+  function cleanStreak(s) {
+    return {
+      count: whole(own(s, 'count'), 0, 4000, 0),
+      lastDay: Dates.valid(own(s, 'lastDay')) ? own(s, 'lastDay') : '',
+      longest: whole(own(s, 'longest'), 0, 4000, 0)
+    };
+  }
+
+  function cleanTonight(t) {
+    const date = Dates.valid(own(t, 'date')) ? own(t, 'date') : '';
+    const done = [];
+    const raw = own(t, 'done');
+    if (Array.isArray(raw)) {
+      raw.slice(0, 40).forEach(function (id) {
+        const clean = str(id, 80);
+        if (clean && done.indexOf(clean) < 0) done.push(clean);
+      });
+    }
+    return { date: date, done: date ? done : [] };
+  }
+
+  function cleanMistake(m) {
+    const id = str(own(m, 'id'), 80);
+    const prompt = str(own(m, 'prompt'), LIMITS.note, true);
+    if (!id || !prompt) return null;
+    const kind = own(m, 'kind') === 'card' ? 'card' : 'quiz';
+    return { id: id, kind: kind, prompt: prompt, answer: str(own(m, 'answer'), LIMITS.note, true) };
+  }
+
+  function cleanGuideProgress(g) {
+    if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+    const cards = {};
+    const rawCards = own(g, 'cards');
+    if (rawCards && typeof rawCards === 'object' && !Array.isArray(rawCards)) {
+      Object.keys(rawCards).slice(0, 40).forEach(function (k) {
+        const key = str(k, 40);
+        const val = own(rawCards, k);
+        if (key && (val === 'got' || val === 'learning')) cards[key] = val;
+      });
+    }
+    const mistakes = [];
+    const seen = Object.create(null);
+    const rawM = own(g, 'mistakes');
+    if (Array.isArray(rawM)) {
+      rawM.slice(0, LIMITS.mistakes).forEach(function (m) {
+        const clean = cleanMistake(m);
+        if (!clean || seen[clean.id]) return;
+        seen[clean.id] = true;
+        mistakes.push(clean);
+      });
+    }
+    return {
+      read: own(g, 'read') === true,
+      cards: cards,
+      quizCorrect: whole(own(g, 'quizCorrect'), 0, 40, 0),
+      quizTotal: whole(own(g, 'quizTotal'), 0, 40, 0),
+      quizDone: own(g, 'quizDone') === true,
+      mistakes: mistakes
+    };
+  }
+
+  function cleanUrl(v) {
+    const raw = str(v, LIMITS.url);
+    if (!raw) return '';
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      if (u.username || u.password) return '';
+      return u.href;
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function cleanLink(item) {
+    const label = str(own(item, 'label'), LIMITS.short);
+    const url = cleanUrl(own(item, 'url'));
+    if (!label || !url) return null;
+    return { id: cleanId(own(item, 'id')) || uid(), label: label, url: url };
+  }
+
+  function cleanFocus(f) {
+    if (!f || typeof f !== 'object') return null;
+    const mode = own(f, 'mode') === 'break' ? 'break' : 'focus';
+    let state = own(f, 'state');
+    state = state === 'running' || state === 'paused' ? state : 'ready';
+    const startedAt = whole(own(f, 'startedAt'), 0, 8.64e15, 0);
+    if (state === 'running' && !startedAt) state = 'paused';
+    const totalMs = mode === 'break' ? 5 * 60000 : 25 * 60000;
+    return {
+      mode: mode,
+      state: state,
+      startedAt: state === 'running' ? startedAt : 0,
+      accumMs: whole(own(f, 'accumMs'), 0, totalMs, 0),
+      breakOn: own(f, 'breakOn') === true,
+      logged: own(f, 'logged') === true
     };
   }
 
@@ -290,9 +487,13 @@ const Store = (function () {
     const events = own(raw, 'events');
     const cases = own(raw, 'cases');
     if (!Array.isArray(tasks) || !Array.isArray(events) || !Array.isArray(cases)) return null;
+    const tests = own(raw, 'tests');
+    if (tests !== undefined && !Array.isArray(tests)) return null;
 
     const out = defaults();
     const p = own(raw, 'profile');
+    const level = LEVELS.indexOf(own(p, 'level')) >= 0 ? own(p, 'level') : 'high';
+    const parentShareIn = own(p, 'parentShare');
     out.profile = {
       name: str(own(p, 'name'), LIMITS.name),
       sports: str(own(p, 'sports'), LIMITS.short),
@@ -300,10 +501,14 @@ const Store = (function () {
       thing: THINGS.indexOf(own(p, 'thing')) >= 0 ? own(p, 'thing') : '',
       thingOther: str(own(p, 'thingOther'), 30),
       calendar: own(p, 'calendar') === 'apple' ? 'apple' : 'google',
-      lang: own(p, 'lang') === 'es' ? 'es' : 'en'
+      lang: own(p, 'lang') === 'es' ? 'es' : 'en',
+      level: level,
+      theme: THEMES.indexOf(own(p, 'theme')) >= 0 ? own(p, 'theme') : 'navy',
+      parentShare: parentShareIn === true ? true : parentShareIn === false ? false : level !== 'college'
     };
     out.tasks = cleanList(tasks, LIMITS.tasks, cleanTask);
     out.events = cleanList(events, LIMITS.events, cleanEvent);
+    out.tests = cleanList(Array.isArray(tests) ? tests : [], LIMITS.tests, cleanTest);
     out.cases = cleanList(cases, LIMITS.cases, cleanCase);
 
     const reviews = own(raw, 'reviews');
@@ -320,8 +525,23 @@ const Store = (function () {
     out.flags = {
       offlineToast: own(f, 'offlineToast') === true,
       sportPrompts: !needMarker && own(f, 'sportPrompts') === true,
-      age13: !needMarker && own(f, 'sportPrompts') === true && own(f, 'age13') === true
+      age13: !needMarker && own(f, 'sportPrompts') === true && own(f, 'age13') === true,
+      sampleWeek: own(f, 'sampleWeek') === true
     };
+    out.streak = cleanStreak(own(raw, 'streak'));
+    out.tonight = cleanTonight(own(raw, 'tonight'));
+    out.guides = {};
+    const guides = own(raw, 'guides');
+    if (guides && typeof guides === 'object' && !Array.isArray(guides)) {
+      Object.keys(guides).slice(0, LIMITS.guides).forEach(function (k) {
+        if (!/^[a-z0-9-]{1,60}$/.test(k)) return;
+        const g = cleanGuideProgress(own(guides, k));
+        if (g) out.guides[k] = g;
+      });
+    }
+    out.focus = cleanFocus(own(raw, 'focus'));
+    const links = own(raw, 'links');
+    out.links = cleanList(Array.isArray(links) ? links : [], LIMITS.links, cleanLink);
     return out;
   }
 
@@ -459,7 +679,7 @@ const Store = (function () {
     const d = defaults();
     const today = Dates.today();
     const mon = Dates.monday(today);
-    d.profile = { name: 'Jordan', sports: 'Basketball', welcomed: true, thing: 'basketball', thingOther: '', calendar: 'google', lang: 'en' };
+    d.profile = { name: 'Jordan', sports: 'Basketball', welcomed: true, thing: 'basketball', thingOther: '', calendar: 'google', lang: 'en', level: 'high', theme: 'navy', parentShare: true };
     d.flags.offlineToast = true;
     const T = function (title, subject, offset, est, done) {
       return {
@@ -485,13 +705,18 @@ const Store = (function () {
     d.events = [
       {
         id: uid(), type: 'practice', title: 'Practice', sport: 'Basketball', date: mon,
-        start: '16:00', end: '17:30', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: ''
+        start: '16:00', end: '17:30', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: '', sample: false
       },
       {
         id: uid(), type: 'game', title: 'Game vs Lakeview', sport: 'Basketball', date: Dates.add(mon, 5),
-        start: '10:00', end: '11:30', repeat: false, days: [], skips: [], home: 'home', location: 'Main gym'
+        start: '10:00', end: '11:30', repeat: false, days: [], skips: [], home: 'home', location: 'Main gym', sample: false
       }
     ];
+    d.tests = [cleanTest({
+      id: uid(), title: 'Science test: Gas laws', subject: 'Science', date: Dates.add(today, 5),
+      start: '', notes: '', done: false, doneOn: '', sample: false,
+      sessions: buildSessions(Dates.add(today, 5), today, [])
+    })];
     const C = function (title, subject, daysAgo, guess, actual, note) {
       return {
         id: uid(),
@@ -519,11 +744,13 @@ const Store = (function () {
   function summarize(d) {
     return {
       homework: d.tasks.length,
+      tests: (d.tests || []).length,
       practices: d.events.filter(function (e) { return e.type === 'practice'; }).length,
       games: d.events.filter(function (e) { return e.type === 'game'; }).length,
       other: d.events.filter(function (e) { return e.type === 'other'; }).length,
       cases: d.cases.length,
-      reviews: Object.keys(d.reviews).length
+      reviews: Object.keys(d.reviews).length,
+      links: (d.links || []).length
     };
   }
 
@@ -620,6 +847,11 @@ const Store = (function () {
       save();
     },
     THINGS: THINGS,
+    LEVELS: LEVELS,
+    THEMES: THEMES,
+    SESSION_STEPS: SESSION_STEPS,
+    sessionDates: sessionDates,
+    buildSessions: buildSessions,
     setCalendar(value) {
       data.profile.calendar = value === 'apple' ? 'apple' : 'google';
       save();
@@ -639,10 +871,39 @@ const Store = (function () {
       data.profile.thingOther = data.profile.thing === 'other' ? str(other, 30) : '';
       save();
     },
+    setLevel(value) {
+      const level = LEVELS.indexOf(value) >= 0 ? value : 'high';
+      data.profile.level = level;
+      if (level === 'college') data.profile.parentShare = false;
+      else data.profile.parentShare = true;
+      save();
+    },
+    levelPref() {
+      return data && data.profile && LEVELS.indexOf(data.profile.level) >= 0 ? data.profile.level : 'high';
+    },
+    setTheme(value) {
+      data.profile.theme = THEMES.indexOf(value) >= 0 ? value : 'navy';
+      save();
+    },
+    themePref() {
+      return data && data.profile && THEMES.indexOf(data.profile.theme) >= 0 ? data.profile.theme : 'navy';
+    },
+    setParentShare(value) {
+      data.profile.parentShare = value === true;
+      save();
+    },
+    parentShareOn() {
+      if (!data || !data.profile) return true;
+      if (data.profile.parentShare === true) return true;
+      if (data.profile.parentShare === false) return false;
+      return data.profile.level !== 'college';
+    },
     clean: str,
 
     /* tasks. Save methods return the clean item, or null if it was invalid or the list is full. */
     saveTask(task) {
+      const prev = task && cleanId(task.id) ? Store.task(task.id) : null;
+      if (prev && task.sample !== true && task.sample !== false) task = Object.assign({}, task, { sample: prev.sample });
       const clean = cleanTask(task);
       if (!clean) return null;
       const i = data.tasks.findIndex(function (t) { return t.id === clean.id; });
@@ -667,6 +928,8 @@ const Store = (function () {
 
     /* events */
     saveEvent(ev) {
+      const prev = ev && cleanId(ev.id) ? Store.event(ev.id) : null;
+      if (prev && ev.sample !== true && ev.sample !== false) ev = Object.assign({}, ev, { sample: prev.sample });
       const clean = cleanEvent(ev);
       if (!clean) return null;
       const i = data.events.findIndex(function (e) { return e.id === clean.id; });
@@ -684,6 +947,186 @@ const Store = (function () {
     skipEventDay(id, day) {
       const e = Store.event(id);
       if (e && Dates.valid(day) && e.skips.indexOf(day) < 0 && e.skips.length < LIMITS.skips) { e.skips.push(day); save(); }
+    },
+
+    /* tests and the 4-session study plan */
+    saveTest(test) {
+      const incoming = test && typeof test === 'object' ? test : {};
+      const prev = cleanId(own(incoming, 'id')) ? Store.test(incoming.id) : null;
+      const dateChanged = !prev || prev.date !== incoming.date;
+      const sessions = dateChanged
+        ? buildSessions(incoming.date, Dates.today(), prev ? prev.sessions : incoming.sessions)
+        : (prev ? prev.sessions : incoming.sessions);
+      const clean = cleanTest({
+        id: incoming.id,
+        title: incoming.title,
+        subject: incoming.subject,
+        date: incoming.date,
+        start: incoming.start,
+        notes: incoming.notes,
+        done: incoming.done,
+        doneOn: incoming.doneOn,
+        sample: incoming.sample === true || (prev && prev.sample),
+        sessions: sessions
+      });
+      if (!clean) return null;
+      const i = data.tests.findIndex(function (t) { return t.id === clean.id; });
+      if (i >= 0) data.tests[i] = clean;
+      else if (data.tests.length >= LIMITS.tests) return null;
+      else data.tests.push(clean);
+      save();
+      return clean;
+    },
+    test(id) { return data.tests.find(function (t) { return t.id === id; }) || null; },
+    removeTest(id) {
+      data.tests = data.tests.filter(function (t) { return t.id !== id; });
+      save();
+    },
+    setTestDone(id, done) {
+      const t = Store.test(id);
+      if (!t) return;
+      t.done = done === true;
+      t.doneOn = t.done ? Dates.today() : '';
+      save();
+    },
+    setSessionDone(testId, sessionId, done) {
+      const t = Store.test(testId);
+      if (!t) return null;
+      const s = t.sessions.filter(function (x) { return x.id === sessionId; })[0];
+      if (!s) return null;
+      s.done = done === true;
+      s.doneOn = s.done ? Dates.today() : '';
+      save();
+      if (s.done) Store.markStudyDay();
+      return s;
+    },
+    testsOn(day) {
+      return data.tests.filter(function (t) { return t.date === day; });
+    },
+    sessionsOn(day) {
+      const out = [];
+      data.tests.forEach(function (t) {
+        if (t.done) return;
+        t.sessions.forEach(function (s) {
+          if (s.date === day) out.push({ test: t, session: s });
+        });
+      });
+      return out;
+    },
+    upcomingTests(from) {
+      const day = Dates.valid(from) ? from : Dates.today();
+      return data.tests.filter(function (t) { return !t.done && t.date >= day; }).sort(function (a, b) {
+        return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+      });
+    },
+
+    /* streak and tonight */
+    tonightState() {
+      const today = Dates.today();
+      if (!data.tonight || data.tonight.date !== today) data.tonight = { date: today, done: [] };
+      return data.tonight;
+    },
+    markTonight(id) {
+      const key = str(id, 80);
+      if (!key) return;
+      const tonight = Store.tonightState();
+      if (tonight.done.indexOf(key) < 0) tonight.done.push(key);
+      save();
+      Store.markStudyDay();
+    },
+    tonightDone(id) {
+      return Store.tonightState().done.indexOf(id) >= 0;
+    },
+    markStudyDay() {
+      const today = Dates.today();
+      const s = data.streak || { count: 0, lastDay: '', longest: 0 };
+      if (s.lastDay === today) {
+        data.streak = s;
+        save();
+        return s;
+      }
+      const yesterday = Dates.add(today, -1);
+      s.count = s.lastDay === yesterday ? s.count + 1 : 1;
+      s.lastDay = today;
+      if (s.count > s.longest) s.longest = s.count;
+      data.streak = s;
+      save();
+      return s;
+    },
+    streakNow() {
+      const s = data.streak || { count: 0, lastDay: '', longest: 0 };
+      const today = Dates.today();
+      if (!s.lastDay) return { count: 0, lastDay: '', longest: s.longest || 0, alive: false };
+      if (s.lastDay === today || s.lastDay === Dates.add(today, -1)) {
+        return { count: s.count, lastDay: s.lastDay, longest: s.longest, alive: true };
+      }
+      return { count: 0, lastDay: s.lastDay, longest: s.longest, alive: false };
+    },
+
+    /* study guide progress */
+    guideProgress(id) {
+      return data.guides[id] || cleanGuideProgress({});
+    },
+    saveGuideProgress(id, patch) {
+      if (!/^[a-z0-9-]{1,60}$/.test(id)) return null;
+      const cur = Store.guideProgress(id);
+      const next = cleanGuideProgress({
+        read: patch && patch.read !== undefined ? patch.read : cur.read,
+        cards: patch && patch.cards ? patch.cards : cur.cards,
+        quizCorrect: patch && patch.quizCorrect !== undefined ? patch.quizCorrect : cur.quizCorrect,
+        quizTotal: patch && patch.quizTotal !== undefined ? patch.quizTotal : cur.quizTotal,
+        quizDone: patch && patch.quizDone !== undefined ? patch.quizDone : cur.quizDone,
+        mistakes: patch && patch.mistakes ? patch.mistakes : cur.mistakes
+      });
+      data.guides[id] = next;
+      save();
+      return next;
+    },
+
+    /* 25-minute focus timer */
+    setFocus(f) { data.focus = f ? cleanFocus(f) : null; save(); },
+
+    /* saved schedule links */
+    saveLink(link) {
+      const clean = cleanLink(link);
+      if (!clean) return null;
+      if (!data.links) data.links = [];
+      const i = data.links.findIndex(function (x) { return x.id === clean.id; });
+      if (i >= 0) data.links[i] = clean;
+      else if (data.links.length >= LIMITS.links) return null;
+      else data.links.push(clean);
+      save();
+      return clean;
+    },
+    removeLink(id) {
+      data.links = (data.links || []).filter(function (x) { return x.id !== id; });
+      save();
+    },
+    cleanUrl: cleanUrl,
+
+    /* sample week */
+    clearSample() {
+      data.tasks = data.tasks.filter(function (t) { return !t.sample; });
+      data.events = data.events.filter(function (e) { return !e.sample; });
+      data.tests = data.tests.filter(function (t) { return !t.sample; });
+      data.flags.sampleWeek = false;
+      save();
+    },
+    loadSample(bundle) {
+      if (!bundle || typeof bundle !== 'object') return false;
+      Store.clearSample();
+      (bundle.tasks || []).forEach(function (t) { t.sample = true; Store.saveTask(t); });
+      (bundle.events || []).forEach(function (e) { e.sample = true; Store.saveEvent(e); });
+      (bundle.tests || []).forEach(function (t) { t.sample = true; Store.saveTest(t); });
+      if (bundle.profile) {
+        if (bundle.profile.name && !data.profile.name) data.profile.name = str(bundle.profile.name, LIMITS.name);
+        if (bundle.profile.sports && !data.profile.sports) data.profile.sports = str(bundle.profile.sports, LIMITS.short);
+        if (bundle.profile.thing) data.profile.thing = THINGS.indexOf(bundle.profile.thing) >= 0 ? bundle.profile.thing : data.profile.thing;
+      }
+      data.profile.welcomed = true;
+      data.flags.sampleWeek = true;
+      save();
+      return true;
     },
 
     /* queries */

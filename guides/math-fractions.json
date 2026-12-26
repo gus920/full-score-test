@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "math-fractions",
+  "subject": "Math",
+  "title": "Fractions that stick",
+  "level": "Middle school math",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A fraction is a part of a whole. Most fraction mistakes come from adding tops without matching bottoms, or from forgetting to simplify.",
+      "sections": [
+        { "heading": "Same bottom to add", "body": ["You can add or subtract fractions only when the denominators match. Find a common denominator first.", "Then add or subtract the numerators and keep the denominator."], "key": "Match denominators before you add or subtract." },
+        { "heading": "Multiply straight across", "body": ["Multiply numerators. Multiply denominators. Then simplify.", "To divide, multiply by the reciprocal of the second fraction."], "key": "Multiply across. Divide by flipping the second fraction." },
+        { "heading": "Simplify", "body": ["Divide the top and bottom by the same number until they share no common factor besides 1.", "A mixed number is a whole number plus a fraction."], "key": "Simplify by dividing top and bottom by the same factor." }
+      ],
+      "tryIt": [
+        { "q": "Add 1/4 + 1/2.", "a": "3/4. Write 1/2 as 2/4, then 1/4 + 2/4 = 3/4." },
+        { "q": "Multiply 2/3 × 3/5.", "a": "2/5. 2×3=6 and 3×5=15, and 6/15 simplifies to 2/5." },
+        { "q": "Divide 3/4 ÷ 1/2.", "a": "3/2. Multiply 3/4 by 2/1." },
+        { "q": "Simplify 8/12.", "a": "2/3. Divide top and bottom by 4." }
+      ]
+    }
+  }
+}

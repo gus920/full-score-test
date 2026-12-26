@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "english-essay",
+  "subject": "English",
+  "title": "Thesis and essay structure",
+  "level": "Middle school through college writing",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A strong essay makes one claim and then proves it. The thesis is that claim. Everything else should serve it.",
+      "sections": [
+        { "heading": "A thesis is a claim", "body": ["A thesis is not a topic. \"School uniforms\" is a topic. \"School uniforms reduce clothing stress and help students focus\" is a claim.", "Put the thesis at the end of the introduction so the reader knows the destination."], "key": "A thesis is a claim you can argue, not just a topic." },
+        { "heading": "One idea per paragraph", "body": ["Start each body paragraph with a topic sentence that supports the thesis.", "Then give evidence: a quote, a fact, or a specific example. Explain how the evidence proves the point."], "key": "Topic sentence, evidence, then explain the link to the thesis." },
+        { "heading": "Close the loop", "body": ["The conclusion restates the thesis in new words and says why it matters.", "Do not introduce a brand new argument in the last paragraph."], "key": "Conclusion: restate the claim and why it matters. No new argument." }
+      ],
+      "tryIt": [
+        { "q": "Which is a thesis: \"Climate change\" or \"Cities should add shade trees because heat harms health and learning\"?", "a": "The second one. It is a claim with a reason." },
+        { "q": "What should the first sentence of a body paragraph usually do?", "a": "State the paragraph's point, which supports the thesis." },
+        { "q": "What belongs after a quote in a body paragraph?", "a": "An explanation of how the quote proves the point." },
+        { "q": "Should a conclusion add a new reason?", "a": "No. Restate the thesis and close. Save new reasons for body paragraphs." }
+      ]
+    }
+  }
+}
