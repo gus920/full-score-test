@@ -57,6 +57,9 @@ const IcsImport = (function () {
     if (/\b(exam|test|quiz|midterm|final|examen|prueba)\b/.test(text)) return 'test';
     if (/\b(game|vs\.?|match|meet|tournament|scrimmage)\b/.test(text)) return 'game';
     if (/\b(practice|training|workout|rehearsal|lift|film)\b/.test(text)) return 'practice';
+    if (/\b(tutor|tutoring)\b/.test(text)) return 'tutor';
+    if (/\b(work-study|workstudy|shift|job)\b/.test(text)) return 'job';
+    if (/\b(club|organization)\b/.test(text)) return 'club';
     if (/\b(lab)\b/.test(text)) return 'homework';
     if (/\b(lecture|class|seminar|section)\b/.test(text)) return 'other';
     if (/\b(homework|assignment|paper|essay|due)\b/.test(text)) return 'homework';
@@ -106,7 +109,7 @@ const IcsImport = (function () {
       } else if (it.kind === 'homework') {
         ok = Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: it.location || '', done: false, doneOn: '' });
       } else {
-        const type = it.kind === 'game' || it.kind === 'practice' ? it.kind : 'other';
+        const type = Store.EVENT_TYPES.indexOf(it.kind) >= 0 ? it.kind : 'other';
         ok = Store.saveEvent({
           id: Store.uid(), type: type, title: it.title, sport: '', date: it.date,
           start: it.start || '', end: it.start && it.end ? it.end : '', repeat: false, days: [], skips: [],
@@ -233,13 +236,24 @@ function openIcsSheet() {
             h('span', null, 'Import item ' + (i + 1))));
           card.appendChild(h('p', { class: 'row-title' }, it.title));
           card.appendChild(h('p', { class: 'block-note' }, Dates.long(it.date) + (it.start ? ', ' + Dates.range(it.start, it.end) : '') + (it.location ? ' · ' + it.location : '')));
-          const kinds = [
-            ['practice', Labels.t('practice')],
-            ['game', Labels.t('game')],
-            ['other', Labels.t('other')],
-            ['test', Labels.t('test')],
-            ['homework', Labels.t('homework')]
-          ];
+          const kinds = Labels.college()
+            ? [
+              ['other', Labels.t('other')],
+              ['tutor', Labels.t('tutor')],
+              ['practice', Labels.t('practice')],
+              ['club', Labels.t('club')],
+              ['job', Labels.t('job')],
+              ['game', Labels.t('game')],
+              ['test', Labels.t('test')],
+              ['homework', Labels.t('homework')]
+            ]
+            : [
+              ['practice', Labels.t('practice')],
+              ['game', Labels.t('game')],
+              ['other', Labels.t('other')],
+              ['test', Labels.t('test')],
+              ['homework', Labels.t('homework')]
+            ];
           card.appendChild(field('Type', h('select', {
             class: 'input',
             onchange: function (e) { it.kind = e.target.value; }

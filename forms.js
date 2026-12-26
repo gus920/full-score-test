@@ -25,11 +25,18 @@ function openAddSheet(opts) {
   const today = Dates.today();
   const s = {
     kind: editTask ? 'homework' : editTest ? 'test' : editEvent ? editEvent.type : (opts.kind || 'homework'),
-    titles: { homework: '', test: '', practice: Labels.college() ? 'Club meeting' : 'Practice', game: '', other: '' },
+    titles: {
+      homework: '', test: '', game: '',
+      practice: Labels.college() ? 'Basketball practice' : 'Practice',
+      other: Labels.college() ? 'Chemistry lecture' : '',
+      tutor: 'Chemistry tutoring',
+      club: 'Club meeting',
+      job: 'Work-Study shift'
+    },
     subject: '', customSubject: false, customSubjectText: '',
     dueMode: 'today', date: today,
     est: 0, customEst: '', notes: '',
-    sport: Store.data.profile.sports || '',
+    sport: (editEvent && editEvent.sport) ? editEvent.sport : ((opts.kind || 'homework') === 'practice' ? (Store.data.profile.sports || '') : ''),
     start: '', end: '', repeat: false, days: [],
     home: 'home', location: '', error: ''
   };
@@ -151,7 +158,7 @@ function openAddSheet(opts) {
     ];
   }
 
-  function practiceFields(refocus) {
+  function repeatFields(refocus) {
     const dayChips = Dates.DAYS.map(function (name, i) {
       const on = s.days.indexOf(i) >= 0;
       return chip(name, on, function () {
@@ -160,10 +167,6 @@ function openAddSheet(opts) {
       }, 'wd-' + i);
     });
     return [
-      field(Labels.t('practiceQ'), titleInput(Labels.t('practicePh'))),
-      field(Labels.t('sportQ'), textInput('sport', Labels.college() ? 'Club soccer' : 'Basketball')),
-      dateInput(s.repeat ? 'Starts on' : 'Day'),
-      timeRow(),
       h('button', {
         class: 'switch' + (s.repeat ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': s.repeat ? 'true' : 'false', 'data-k': 'repeat',
         onclick: function () {
@@ -174,6 +177,46 @@ function openAddSheet(opts) {
       }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Repeats every week')),
       s.repeat ? chipGroup('Which days?', dayChips) : null
     ];
+  }
+
+  function commitmentFields(refocus) {
+    const college = Labels.college();
+    let nameLabel = Labels.t('practiceQ');
+    let namePh = Labels.t('practicePh');
+    let extraLabel = Labels.t('sportQ');
+    let extraPh = college ? 'Basketball' : 'Basketball';
+    if (s.kind === 'tutor') {
+      nameLabel = 'Tutoring name';
+      namePh = college ? Labels.t('tutorPh') : 'Math tutoring';
+      extraLabel = college ? Labels.t('tutorQ') : 'Tutor (optional)';
+      extraPh = 'Campus tutoring center';
+    } else if (s.kind === 'club') {
+      nameLabel = 'Club or organization';
+      namePh = college ? Labels.t('clubPh') : 'Robotics club';
+      extraLabel = college ? Labels.t('clubQ') : 'Group (optional)';
+      extraPh = college ? 'Debate club' : 'Robotics club';
+    } else if (s.kind === 'job') {
+      nameLabel = 'Work-Study / Job';
+      namePh = 'Work-Study shift';
+      extraLabel = college ? Labels.t('jobQ') : 'Workplace (optional)';
+      extraPh = college ? Labels.t('jobPh') : 'Campus job';
+    } else if (s.kind === 'other' && college) {
+      nameLabel = 'Class or lecture';
+      namePh = 'Chemistry lecture';
+      extraLabel = 'Building or room (optional)';
+      extraPh = 'Science hall';
+    }
+    return [
+      field(nameLabel, titleInput(namePh)),
+      field(extraLabel, textInput('sport', extraPh)),
+      dateInput(s.repeat ? 'Starts on' : 'Day'),
+      timeRow(),
+      field('Location (optional)', textInput('location', college ? 'Campus library' : 'Main gym'))
+    ].concat(Store.canRepeat(s.kind) ? repeatFields(refocus) : []);
+  }
+
+  function practiceFields(refocus) {
+    return commitmentFields(refocus);
   }
 
   function gameFields(refocus) {
@@ -188,9 +231,10 @@ function openAddSheet(opts) {
     ];
   }
 
-  function otherFields() {
+  function otherFields(refocus) {
+    if (Labels.college() || Store.canRepeat(s.kind)) return commitmentFields(refocus);
     return [
-      field('What is it?', titleInput(Labels.college() ? 'Chemistry lecture' : 'Rehearsal')),
+      field('What is it?', titleInput('Rehearsal')),
       dateInput('Day'),
       h('div', { class: 'two-col' },
         field('Time (optional)', h('input', { class: 'input', type: 'time', value: s.start, onchange: function (e) { s.start = e.target.value; } })),
@@ -237,11 +281,28 @@ function openAddSheet(opts) {
       if (!Dates.valid(s.date)) return 'Pick a day.';
       return '';
     }
-    if (s.kind === 'other' && !t) return 'Give it a name first.';
+    if ((s.kind === 'other' || s.kind === 'tutor' || s.kind === 'club' || s.kind === 'job') && !t) return 'Give it a name first.';
     if (!Dates.valid(s.date)) return 'Pick a day.';
     if (s.end && !s.start) return 'Add a start time, or clear the end time.';
     if (s.start && s.end && s.end <= s.start) return 'The end time needs to come after the start time.';
-    if (s.kind === 'practice' && s.repeat && !s.days.length) return 'Pick at least one day to repeat.';
+    if (Store.canRepeat(s.kind) && s.repeat && !s.days.length) return 'Pick at least one day to repeat.';
+    if (s.kind !== 'homework' && s.kind !== 'test' && s.start) {
+      const hits = Store.findEventConflicts({
+        id: editEvent ? editEvent.id : '',
+        type: s.kind,
+        title: t,
+        date: s.date,
+        start: s.start,
+        end: s.end,
+        repeat: Store.canRepeat(s.kind) && s.repeat,
+        days: s.days,
+        skips: editEvent ? editEvent.skips : []
+      }, editEvent ? editEvent.id : '');
+      if (hits.length) {
+        const hit = hits[0];
+        return 'This overlaps ' + hit.title + ' on ' + Dates.label(hit.day, Dates.today()) + '. Pick a time that does not overlap.';
+      }
+    }
     return '';
   }
 
@@ -276,16 +337,16 @@ function openAddSheet(opts) {
       saved = Store.saveEvent({
         id: editEvent ? editEvent.id : Store.uid(),
         type: s.kind,
-        title: t || (s.kind === 'practice' ? 'Practice' : 'Game'),
-        sport: s.kind === 'practice' ? s.sport.trim() : '',
+        title: t || (s.kind === 'practice' ? 'Practice' : s.kind === 'job' ? 'Work-Study shift' : s.kind === 'tutor' ? 'Tutoring' : s.kind === 'club' ? 'Club meeting' : 'Game'),
+        sport: s.kind === 'game' ? '' : s.sport.trim(),
         date: s.date,
         start: s.start,
         end: s.end,
-        repeat: s.kind === 'practice' && s.repeat,
+        repeat: Store.canRepeat(s.kind) && s.repeat,
         days: s.days,
         skips: editEvent ? editEvent.skips : [],
         home: s.kind === 'game' ? s.home : 'home',
-        location: s.kind === 'game' ? s.location.trim() : ''
+        location: s.location.trim()
       });
     }
     if (!saved) {
@@ -309,20 +370,31 @@ function openAddSheet(opts) {
         class: 'btn btn-secondary scan-btn', type: 'button', 'data-k': 'ics',
         onclick: function () { sheetApi.close(); openIcsSheet(); }
       }, icon('calendar', 22), 'Import a calendar file'));
-      const kinds = [['homework', Labels.t('homework')], ['test', Labels.t('test')], ['practice', Labels.t('practice')], ['game', Labels.t('game')], ['other', Labels.t('other')]];
-      root.appendChild(h('div', { class: 'segmented', role: 'group', 'aria-label': 'What are you adding?' }, kinds.map(function (k) {
-        return h('button', {
-          class: 'seg' + (s.kind === k[0] ? ' on' : ''), type: 'button', 'aria-pressed': s.kind === k[0] ? 'true' : 'false', 'data-k': 'k-' + k[0],
-          onclick: function () {
+      const kinds = Labels.addKinds();
+      if (Labels.college()) {
+        root.appendChild(chipGroup('What are you adding?', kinds.map(function (k) {
+          return chip(k[1], s.kind === k[0], function () {
             s.kind = k[0];
+            s.sport = k[0] === 'practice' ? (Store.data.profile.sports || '') : '';
             s.error = '';
             render('k-' + k[0]);
-          }
-        }, k[1]);
-      })));
+          }, 'k-' + k[0]);
+        })));
+      } else {
+        root.appendChild(h('div', { class: 'segmented', role: 'group', 'aria-label': 'What are you adding?' }, kinds.map(function (k) {
+          return h('button', {
+            class: 'seg' + (s.kind === k[0] ? ' on' : ''), type: 'button', 'aria-pressed': s.kind === k[0] ? 'true' : 'false', 'data-k': 'k-' + k[0],
+            onclick: function () {
+              s.kind = k[0];
+              s.error = '';
+              render('k-' + k[0]);
+            }
+          }, k[1]);
+        })));
+      }
     }
     const refocus = function (key) { render(key); };
-    const fields = s.kind === 'homework' ? homeworkFields(refocus) : s.kind === 'test' ? testFields(refocus) : s.kind === 'practice' ? practiceFields(refocus) : s.kind === 'game' ? gameFields(refocus) : otherFields();
+    const fields = s.kind === 'homework' ? homeworkFields(refocus) : s.kind === 'test' ? testFields(refocus) : s.kind === 'practice' || s.kind === 'tutor' || s.kind === 'club' || s.kind === 'job' ? commitmentFields(refocus) : s.kind === 'game' ? gameFields(refocus) : otherFields(refocus);
     root.appendChild(h('div', { class: 'form' }, fields));
     if (s.error) root.appendChild(h('p', { class: 'form-error', role: 'alert' }, s.error));
     root.appendChild(h('div', { class: 'btn-row' },
@@ -451,7 +523,7 @@ function openTestSheet(testId) {
 function openEventSheet(eventId, day) {
   const e = Store.event(eventId);
   if (!e) return;
-  const typeName = e.type === 'practice' ? 'Practice' : e.type === 'game' ? 'Game' : 'Event';
+  const typeName = Labels.eventName(e.type);
   openSheet({
     title: typeName,
     build: function (body, api) {
@@ -477,7 +549,7 @@ function openEventSheet(eventId, day) {
           onclick: function () {
             confirmSheet({
               title: e.repeat ? 'Delete every week?' : 'Delete this?',
-              message: e.repeat ? 'This removes the whole weekly practice, not just one day.' : 'It will be removed from your plan.',
+              message: e.repeat ? 'This removes the whole weekly block, not just one day.' : 'It will be removed from your plan.',
               confirmText: 'Delete it', danger: true
             }).then(function (yes) {
               if (!yes) return;
@@ -502,7 +574,10 @@ function listText(parts) {
 function backupSummary(sum) {
   const parts = [plural(sum.homework, 'homework item'), plural(sum.practices, 'practice'), plural(sum.games, 'game')];
   if (sum.tests) parts.push(plural(sum.tests, 'test'));
-  if (sum.other) parts.push(plural(sum.other, 'other event'));
+  if (sum.tutors) parts.push(plural(sum.tutors, 'tutoring block'));
+  if (sum.clubs) parts.push(plural(sum.clubs, 'club'));
+  if (sum.jobs) parts.push(plural(sum.jobs, 'Work-Study / Job shift'));
+  if (sum.other) parts.push(plural(sum.other, Labels.college() ? 'class' : 'other event'));
   if (sum.links) parts.push(plural(sum.links, 'schedule link'));
   parts.push(plural(sum.cases, 'Time Detective case'));
   parts.push(plural(sum.reviews, 'weekly review'));
@@ -840,6 +915,56 @@ function openSettings() {
         h('p', { class: 'sheet-text muted' }, 'The GUS Experience, an educational brand of What-A-Rush Media LLC. Version ' + APP_VERSION + '.'),
         h('p', { class: 'credit-line' }, APP_CREDIT),
         h('p', { class: 'sheet-text' }, officialLink('More from Coach Gus: gusexperience.org'))));
+    }
+  });
+}
+
+/* College week setup: classes, tutoring, practice, clubs, and Work-Study / Job. */
+function openCollegeSetupSheet() {
+  const steps = [
+    { kind: 'other', title: 'Classes and lectures', note: 'Add each class with the days and times it meets.' },
+    { kind: 'tutor', title: 'Tutoring', note: 'Add tutor times so study blocks stay clear of them.' },
+    { kind: 'practice', title: 'Sports and practice', note: 'Add basketball practice or any other team time.' },
+    { kind: 'club', title: 'Clubs and organizations', note: 'Add club meetings and organization times.' },
+    { kind: 'job', title: 'Work-Study / Job', note: 'Add campus work-study, a part time job, or an off campus job.' }
+  ];
+  const s = { step: 0 };
+  openSheet({
+    title: 'Set up my college week',
+    build: function (body, api) {
+      function draw() {
+        clear(body);
+        const step = steps[s.step];
+        body.appendChild(h('p', { class: 'small-note' }, 'Step ' + (s.step + 1) + ' of ' + steps.length));
+        body.appendChild(h('h3', { class: 'detail-title' }, step.title));
+        body.appendChild(h('p', { class: 'sheet-text' }, step.note));
+        const existing = Store.data.events.filter(function (e) { return e.type === step.kind; });
+        if (existing.length) {
+          body.appendChild(h('div', { class: 'list' }, existing.map(function (e) {
+            return h('p', { class: 'sheet-text' }, e.title + (e.start ? ', ' + Dates.range(e.start, e.end) : '') + (e.repeat ? ', every week' : ''));
+          })));
+        } else {
+          body.appendChild(h('p', { class: 'sheet-text' }, 'Nothing saved in this group yet.'));
+        }
+        body.appendChild(h('button', {
+          class: 'btn btn-primary', type: 'button', 'data-k': 'setup-add',
+          onclick: function () { api.close(); openAddSheet({ kind: step.kind }); }
+        }, 'Add ' + Labels.kindName(step.kind)));
+        body.appendChild(h('div', { class: 'btn-row' },
+          s.step > 0 ? h('button', {
+            class: 'btn btn-secondary', type: 'button', 'data-k': 'setup-back',
+            onclick: function () { s.step -= 1; draw(); }
+          }, 'Back') : null,
+          h('button', {
+            class: 'btn btn-secondary', type: 'button', 'data-k': 'setup-next',
+            onclick: function () {
+              if (s.step >= steps.length - 1) { api.close(); App.refresh(true); return; }
+              s.step += 1;
+              draw();
+            }
+          }, s.step >= steps.length - 1 ? 'Done' : 'Skip or next')));
+      }
+      draw();
     }
   });
 }

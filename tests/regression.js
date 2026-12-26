@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v19::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v19::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v19::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v20::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v20::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v20::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.4');
+eq('app version', APP_VERSION, '1.4.5');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -300,8 +300,14 @@ eq('app version', APP_VERSION, '1.4.4');
   check('college sample has an exam', sample.tests[0].title.indexOf('midterm') >= 0);
   check('college sample keeps practice', sample.events.some(function (e) { return e.type === 'practice'; }));
   check('college sample keeps a game', sample.events.some(function (e) { return e.type === 'game'; }));
+  check('college sample keeps tutoring', sample.events.some(function (e) { return e.type === 'tutor'; }));
+  check('college sample keeps a club', sample.events.some(function (e) { return e.type === 'club'; }));
+  check('college sample keeps Work-Study / Job', sample.events.some(function (e) { return e.type === 'job' && e.title.indexOf('Work-Study') >= 0; }));
   eq('college still labels Practice', (Store.setLevel('college'), Labels.t('practice')), 'Practice');
   eq('college still labels Game', Labels.t('game'), 'Game');
+  eq('college labels Work-Study / Job', Labels.t('job'), 'Work-Study / Job');
+  check('college add list includes Work-Study / Job', Labels.addKinds().some(function (k) { return k[0] === 'job' && k[1] === 'Work-Study / Job'; }));
+  check('college add list includes tutoring and clubs', Labels.addKinds().some(function (k) { return k[0] === 'tutor'; }) && Labels.addKinds().some(function (k) { return k[0] === 'club'; }));
   Store.setLevel('high');
   const ready = Plan.readiness('chem-gas-laws', 6, 4);
   check('readiness is a percent', ready.pct >= 0 && ready.pct <= 100);
@@ -428,6 +434,92 @@ eq('app version', APP_VERSION, '1.4.4');
   check('terms mention third-party licenses', LEGAL_PAGES.terms.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
   check('openLicenses is available', typeof openLicenses === 'function');
   check('license files are in the service worker cache list', APP_FILES.indexOf('./THIRD-PARTY-NOTICES.txt') >= 0 && APP_FILES.indexOf('./LICENSE') >= 0);
+})();
+
+/* 22. College commitments: tutoring, practice, clubs, Work-Study / Job, conflicts, hours, and old saves. */
+(function () {
+  Store.eraseAll();
+  Store.setLevel('college');
+  const job = Store.saveEvent({
+    id: 'job1', type: 'job', title: 'Work-Study library shift', sport: 'Campus library',
+    date: '2026-12-21', start: '12:00', end: '15:00', repeat: true, days: [0, 2], skips: [], home: 'home', location: 'Campus library'
+  });
+  check('Work-Study / Job saves as its own type', !!(job && job.type === 'job' && job.repeat));
+  const tutor = Store.saveEvent({
+    id: 'tutor1', type: 'tutor', title: 'Chemistry tutoring', sport: 'Campus tutoring center',
+    date: '2026-12-22', start: '15:00', end: '16:00', repeat: true, days: [1], skips: [], home: 'home', location: 'Library 204'
+  });
+  check('tutoring saves as its own type', !!(tutor && tutor.type === 'tutor'));
+  const club = Store.saveEvent({
+    id: 'club1', type: 'club', title: 'Debate club', sport: 'Debate club',
+    date: '2026-12-23', start: '17:00', end: '18:00', repeat: true, days: [2], skips: [], home: 'home', location: 'Student union'
+  });
+  check('club saves as its own type', !!(club && club.type === 'club'));
+  const practice = Store.saveEvent({
+    id: 'prac-college', type: 'practice', title: 'Basketball practice', sport: 'Basketball',
+    date: '2026-12-22', start: '18:00', end: '19:30', repeat: true, days: [1, 3], skips: [], home: 'home', location: 'Campus gym'
+  });
+  check('college practice still saves', !!(practice && practice.type === 'practice'));
+  const klass = Store.saveEvent({
+    id: 'class-college', type: 'other', title: 'Chemistry lecture', sport: '',
+    date: '2026-12-21', start: '09:30', end: '10:45', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: 'Science hall'
+  });
+  check('college class can repeat every week', !!(klass && klass.repeat && klass.days.length === 3));
+
+  const hits = Store.findEventConflicts({
+    id: 'job-overlap', type: 'job', title: 'Evening job', date: '2026-12-21', start: '13:00', end: '16:00',
+    repeat: false, days: [], skips: []
+  }, '');
+  check('overlapping Work-Study / Job is flagged', hits.length > 0 && hits[0].title.indexOf('Work-Study') >= 0);
+  const clear = Store.findEventConflicts({
+    id: 'job-clear', type: 'job', title: 'Late shift', date: '2026-12-21', start: '16:00', end: '18:00',
+    repeat: false, days: [], skips: []
+  }, '');
+  check('a free Work-Study / Job slot is not flagged', clear.length === 0);
+
+  const exam = Store.saveTest({
+    id: 'college-exam', title: 'Chemistry midterm', subject: 'Chemistry', date: '2026-12-27', start: '10:00', notes: '', done: false, doneOn: ''
+  });
+  check('college study plan is created', !!(exam && exam.sessions && exam.sessions.length === 4));
+  check('new study blocks get times', exam.sessions.every(function (s) { return !!s.start && !!s.end; }));
+  exam.sessions.forEach(function (s) {
+    const dayHits = Store.findEventConflicts({
+      id: 'study-check', type: 'other', title: 'Study check', date: s.date, start: s.start, end: s.end, repeat: false, days: [], skips: []
+    }, '');
+    check('study block stays clear of commitments on ' + s.date, dayHits.length === 0);
+  });
+
+  const hours = Store.weekHours('2026-12-21');
+  check('week hours include Work-Study / Job', hours.job > 0);
+  check('week hours include tutoring', hours.tutor > 0);
+  check('week hours include clubs', hours.club > 0);
+  check('week hours include practice', hours.practice > 0);
+  check('week hours include classes', hours.classItem > 0);
+  check('week hours include study blocks', hours.study > 0);
+
+  const weekIcs = Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z'));
+  check('week file includes Work-Study / Job', weekIcs.indexOf('SUMMARY:Work-Study library shift') >= 0);
+  check('week file includes tutoring', weekIcs.indexOf('SUMMARY:Chemistry tutoring') >= 0);
+  check('week file includes club', weekIcs.indexOf('SUMMARY:Debate club') >= 0);
+  check('week file includes basketball practice', weekIcs.indexOf('SUMMARY:Basketball practice') >= 0);
+  const jobLink = Cal.googleLink({ kind: 'event', day: '2026-12-21', every: false, event: job });
+  check('Work-Study / Job google link is a template', isGoogleCalendarHref(jobLink) === true);
+  check('Work-Study / Job google link encodes the title', new URL(jobLink).searchParams.get('text') === 'Work-Study library shift');
+
+  const backup = Store.parseBackup(Store.exportJson());
+  check('backup keeps Work-Study / Job', backup.ok && backup.data.events.some(function (e) { return e.type === 'job'; }));
+  check('backup keeps tutoring', backup.ok && backup.data.events.some(function (e) { return e.type === 'tutor'; }));
+  const old = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 2,
+    profile: { name: 'Alex', sports: 'Club soccer', welcomed: true, level: 'college' },
+    tasks: [],
+    events: [{ id: 'old-shift', type: 'practice', title: 'Library shift', sport: '', date: '2026-12-21', start: '16:00', end: '19:00', repeat: false, days: [], skips: [], home: 'home', location: 'Campus library' }],
+    tests: [],
+    cases: [],
+    reviews: {}
+  }));
+  check('older college saves still restore', old.ok === true && old.data.events[0].title === 'Library shift' && old.data.events[0].type === 'practice');
+  Store.setLevel('high');
 })();
 
 if (__fails) {
