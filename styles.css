@@ -584,6 +584,8 @@ textarea.input { resize: vertical; min-height: 88px; }
 }
 .cal-add-item .row-title { font-weight: 800; color: var(--navy); }
 .cal-add-item .btn-row { margin-top: 10px; }
+.session-block { display: flex; flex-direction: column; gap: 8px; }
+.session-block .btn-row { margin-top: 0; }
 
 /* 1.4 upgrades: countdown, week glance, tonight, themes, study tools, week image */
 .trust-line { text-align: center; font-weight: 800; color: var(--navy); margin-top: 10px; font-size: 18px; }

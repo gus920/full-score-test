@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v17::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v17::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v17::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v18::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v18::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v18::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.2');
+eq('app version', APP_VERSION, '1.4.3');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -424,6 +424,7 @@ eq('app version', APP_VERSION, '1.4.2');
   check('college sport prompt stays gated without the parent switch', SportPrompt.allowed() === false);
 
   check('privacy copy mentions user initiated sharing', LEGAL_PAGES.privacy.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('unless you choose to share') >= 0);
+  check('privacy copy mentions whole week calendar export', LEGAL_PAGES.privacy.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('whole week .ics file') >= 0);
   check('terms mention third-party licenses', LEGAL_PAGES.terms.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
   check('openLicenses is available', typeof openLicenses === 'function');
   check('license files are in the service worker cache list', APP_FILES.indexOf('./THIRD-PARTY-NOTICES.txt') >= 0 && APP_FILES.indexOf('./LICENSE') >= 0);

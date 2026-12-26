@@ -297,6 +297,7 @@ function renderToday(root) {
   weekStrip(root);
   root.appendChild(tonightCard());
   root.appendChild(shareWeekButton());
+  root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(Dates.monday(today))));
 
   if (!total && !events.length && !testsToday.length && !sessions.length && !next) {
     root.appendChild(h('div', { class: 'empty' },
@@ -367,6 +368,7 @@ function renderWeek(root) {
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', 'data-k': 'week-next', onclick: function () { go(1, 'week-next'); } }, icon('right'))));
 
   root.appendChild(shareWeekButton());
+  root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(start)));
   root.appendChild(scheduleLinksCard());
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
@@ -405,14 +407,15 @@ function renderWeek(root) {
   const calItems = [];
   events.forEach(function (e) { calItems.push({ kind: 'event', event: e, day: sel, title: e.title }); });
   tests.forEach(function (t) { calItems.push({ kind: 'test', test: t, title: t.title }); });
+  sessions.forEach(function (row) { calItems.push({ kind: 'session', test: row.test, session: row.session, title: row.session.title + ': ' + row.test.title }); });
   tasks.forEach(function (t) { calItems.push({ kind: 'task', task: t, title: t.title }); });
   if (calItems.length) {
     const googleFirst = preferGoogleCalendar();
     root.appendChild(h('section', { class: 'block cal-add' },
       h('h2', { class: 'block-title' }, 'Add to your calendar'),
       h('p', { class: 'block-note' }, googleFirst
-        ? 'Google Calendar adds one event at a time. Tap each item you want to add.'
-        : 'Tap an item to add it to Apple Calendar or another calendar app. Google Calendar is there too.'),
+        ? 'Upload the whole week at once, or tap Add to Google Calendar on each item.'
+        : 'Upload the whole week at once, or tap an item to add it to Apple Calendar or another calendar app. Google Calendar is there too.'),
       h('p', { class: 'small-note' }, CAL_COPY_NOTE),
       h('div', { class: 'cal-add-list' }, calItems.map(function (it) {
         return h('div', { class: 'cal-add-item' },

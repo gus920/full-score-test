@@ -64,7 +64,7 @@ function safeAttr(name, value) {
     /* Messages fallback, built only by Share.smsHref. Apostrophes are encoded there. */
     if (v.indexOf('sms:?&body=') === 0 && !/[\s"'<>]/.test(v)) return true;
     /* Google Calendar: the host and path must match. Query text may contain names. */
-    if (isGoogleCalendarHref(v)) return true;
+    if (isGoogleCalendarHref(v) || isGoogleCalendarImportHref(v)) return true;
     /* Saved team or athletics schedule links. http or https only. */
     return isScheduleHref(v);
   }
@@ -140,6 +140,16 @@ function isGoogleCalendarHref(v) {
   try {
     const u = new URL(String(v));
     return u.protocol === 'https:' && u.hostname === 'calendar.google.com' && u.pathname === '/calendar/render' && u.searchParams.get('action') === 'TEMPLATE' && !u.username && !u.password;
+  } catch (err) {
+    return false;
+  }
+}
+
+/* Whole week import page. Fixed host and path. No query string. */
+function isGoogleCalendarImportHref(v) {
+  try {
+    const u = new URL(String(v));
+    return u.protocol === 'https:' && u.hostname === 'calendar.google.com' && u.pathname === '/calendar/u/0/r/settings/export' && !u.search && !u.hash && !u.username && !u.password;
   } catch (err) {
     return false;
   }

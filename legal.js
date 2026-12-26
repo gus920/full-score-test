@@ -17,7 +17,7 @@ const LEGAL_PAGES = {
       ] },
       { h: 'What the app does with your information', p: [
         'Everything you type stays on this phone unless you choose to share, copy, back up, or open a calendar or website link. That includes your name, sport, student level, theme, homework, tests, study plans, practices, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
-        'If you tap Share my week, copy a question, save a backup file, add an event to Google Calendar, or open a saved schedule link, that other app or website can receive what you chose to send. We never see it.',
+        'If you tap Share my week, copy a question, save a backup file, add an event to Google Calendar, upload a week calendar file, or open a saved schedule link, that other app or website can receive what you chose to send. We never see it.',
         'We do not have accounts. We do not receive, collect, copy, store, sell, share or look at what you type.',
         'There are no ads, no analytics, no trackers and no cookies. No code, fonts or images load from other sites. The photo reader is open source code (Tesseract.js) that is stored with the app and runs on your phone.',
         'The app also keeps a copy of its own files on your phone so it can open with no internet.'
@@ -41,6 +41,7 @@ const LEGAL_PAGES = {
       { h: 'Calendar files and Google Calendar', p: [
         'Add to my calendar opens Google Calendar with the event filled in, unless you pick Apple Calendar or another app in Settings. We never see it.',
         'The Google Calendar link is optional. If you tap it, Google can receive the title, the day, the start and end time, the subject, the sport, home or away, the location, a short note that it came from Full Score, and the weekly repeat if you add every week. If some days were skipped, those dates may be in the note. Google has its own privacy policy.',
+        'Upload week to Google Calendar saves a whole week .ics file on this phone. The file can include classes, practices, games, tests, homework due dates, and study sessions, with reminders. Google Calendar or Apple Calendar sees that file only if you pick it. If you open Google Calendar Import, Google has its own privacy policy. We never see the file.',
         'A copy already in your phone calendar does not change when you edit or delete the plan here. Change that copy in the calendar too.'
       ] },
       { h: 'Share my week with a parent', p: [
@@ -61,7 +62,7 @@ const LEGAL_PAGES = {
         'The web host that delivers the app files may see your device\'s IP address and keep normal web server logs when you open or update the app. Every website works this way. We do not use that to track or identify you.'
       ] },
       { h: 'Links', p: [
-        'The link to gusexperience.org leaves the app. So does the optional Google Calendar link. Those sites have their own policies.'
+        'The link to gusexperience.org leaves the app. So do the optional Google Calendar links, including Google Calendar Import. Those sites have their own policies.'
       ] },
       { h: 'Schools', p: [
         'The app has no school accounts and does not receive student data. If a school wants to use it, the school should contact us through gusexperience.org first. Then we can look at school data privacy rules together, for example New York Education Law 2-d.'

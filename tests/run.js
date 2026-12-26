@@ -95,8 +95,9 @@ const source = files.map(function (f) {
   return '\n// ' + f + '\n' + fs.readFileSync(path.join(root, f), 'utf8');
 }).join('\n');
 
+const context = vm.createContext(sandbox);
 try {
-  vm.runInContext(source, vm.createContext(sandbox), { filename: 'app-bundle.js' });
+  vm.runInContext(source, context, { filename: 'app-bundle.js' });
 } catch (err) {
   console.error(err && err.stack ? err.stack : err);
   process.exit(1);
@@ -123,7 +124,104 @@ extra('notices include Leptonica', notices.indexOf('Leptonica') >= 0);
 extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
-extra('service worker cache is v17', swSrc.indexOf('full-score-v17::') >= 0);
+extra('service worker cache is v18', swSrc.indexOf('full-score-v18::') >= 0);
 extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
+
+const calSrc = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
+extra('calendar.js builds a whole week file', calSrc.indexOf('function buildWeek') >= 0);
+extra('google import url is the fixed export page', calSrc.indexOf('https://calendar.google.com/calendar/u/0/r/settings/export') >= 0);
+
+const weekTests = `
+(function () {
+  check('week calendar helpers exist', !!(Cal && Cal.buildWeek && Cal.weekItems && Cal.GOOGLE_IMPORT));
+  check('google import url is the fixed export page', Cal.GOOGLE_IMPORT === 'https://calendar.google.com/calendar/u/0/r/settings/export');
+  check('import href passes the safe check', isGoogleCalendarImportHref(Cal.GOOGLE_IMPORT) === true);
+  check('import href rejects a lookalike host', isGoogleCalendarImportHref('https://calendar.google.com.evil.com/calendar/u/0/r/settings/export') === false);
+  check('import href rejects a template path', isGoogleCalendarImportHref('https://calendar.google.com/calendar/render?action=TEMPLATE') === false);
+
+  Store.eraseAll();
+  Store.setLevel('high');
+  check('empty week has no items', Cal.weekItems('2026-12-21').length === 0);
+  check('empty week does not build a file', Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z')) === '');
+
+  Store.saveEvent({
+    id: 'class1', type: 'other', title: 'Chemistry lecture', sport: '', date: '2026-12-21',
+    start: '09:30', end: '10:45', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: 'Science hall'
+  });
+  Store.saveEvent({
+    id: 'prac1', type: 'practice', title: 'Practice, gym; A', sport: 'Basketball', date: '2026-12-22',
+    start: '16:00', end: '17:30', repeat: false, days: [], skips: [], home: 'home', location: 'Main gym'
+  });
+  Store.saveEvent({
+    id: 'game1', type: 'game', title: "Game vs O'Brien", sport: 'Basketball', date: '2026-12-26',
+    start: '15:00', end: '17:00', repeat: false, days: [], skips: [], home: 'away', location: "St. Mary's"
+  });
+  Store.saveTask({ id: 'hw1', title: 'Lab, notes; page 2', subject: 'Science', due: '2026-12-23', est: 20, notes: '', done: false, doneOn: '' });
+  Store.saveTest({ id: 'exam1', title: 'Biology quiz', subject: 'Science', date: '2026-12-24', start: '', notes: '', done: false, doneOn: '' });
+  const weekIcs = Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z'));
+  check('week file is a calendar', weekIcs.indexOf('BEGIN:VCALENDAR') === 0 && weekIcs.indexOf('END:VCALENDAR') >= 0);
+  check('week file has class practice and game', weekIcs.indexOf('SUMMARY:Chemistry lecture') >= 0 && weekIcs.indexOf('SUMMARY:Practice\\\\, gym\\\\; A') >= 0 && weekIcs.indexOf("SUMMARY:Game vs O'Brien") >= 0);
+  check('week file has assignment and test', weekIcs.indexOf('SUMMARY:Due: Lab\\\\, notes\\\\; page 2') >= 0 && weekIcs.indexOf('SUMMARY:Test: Biology quiz') >= 0);
+  check('week file has a study session', weekIcs.indexOf('SUMMARY:Study:') >= 0);
+  check('timed events get a 30 min alarm', weekIcs.indexOf('TRIGGER:-PT30M') >= 0);
+  check('tests get a night before alarm', weekIcs.indexOf('BEGIN:VALARM') >= 0 && weekIcs.indexOf('TRIGGER:-PT360M') >= 0);
+  check('week uids use the full score host', weekIcs.indexOf('@fullscore.gusexperience.org') >= 0 && weekIcs.indexOf('@full-score') < 0);
+  check('week uids stay the same on a second build', (function () {
+    const again = Cal.buildWeek('2026-12-21', new Date('2026-12-23T08:00:00Z'));
+    const uids = weekIcs.match(/UID:[^\\r\\n]+/g) || [];
+    const uids2 = again.match(/UID:[^\\r\\n]+/g) || [];
+    return uids.length > 3 && uids.join('|') === uids2.join('|');
+  })());
+  check('control characters are stripped from week text', (function () {
+    Store.saveTask({ id: 'hw2', title: 'Safe\\u0007title', subject: '', due: '2026-12-25', est: 0, notes: '', done: false, doneOn: '' });
+    const dirty = Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z'));
+    return dirty.indexOf('\\u0007') < 0 && dirty.indexOf('SUMMARY:Due: Safetitle') >= 0;
+  })());
+  check('week file name uses the monday', Cal.weekFileName('2026-12-23') === 'full-score-week-2026-12-21.ics');
+
+  const practiceLink = Cal.googleLink({
+    kind: 'event', day: '2026-12-22', every: false,
+    event: { id: 'prac1', type: 'practice', title: 'Practice, gym; A', sport: 'Basketball', date: '2026-12-22', start: '16:00', end: '17:30', repeat: false, days: [], skips: [], home: 'home', location: 'Main gym' }
+  });
+  check('practice google link is a template', isGoogleCalendarHref(practiceLink) === true);
+  check('practice google link encodes the title', new URL(practiceLink).searchParams.get('text') === 'Practice, gym; A');
+  check('practice google link has dates and location', new URL(practiceLink).searchParams.get('dates') === '20261222T160000/20261222T173000' && new URL(practiceLink).searchParams.get('location') === 'Main gym');
+
+  const gameLink = Cal.googleLink({
+    kind: 'event', day: '2026-12-26', every: false,
+    event: { id: 'game1', type: 'game', title: "Game vs O'Brien", sport: 'Basketball', date: '2026-12-26', start: '15:00', end: '17:00', repeat: false, days: [], skips: [], home: 'away', location: "St. Mary's" }
+  });
+  check('game google link is a template', isGoogleCalendarHref(gameLink) === true && gameLink.indexOf("'") < 0);
+
+  const testLink = Cal.googleLink({ kind: 'test', test: { id: 'exam1', title: 'Biology quiz', subject: 'Science', date: '2026-12-24', start: '' } });
+  check('test google link is a template', isGoogleCalendarHref(testLink) === true && new URL(testLink).searchParams.get('text') === 'Test: Biology quiz');
+
+  const session = Store.test('exam1') && Store.test('exam1').sessions[0];
+  check('study session was created', !!(session && session.id));
+  if (session) {
+    const sessionLink = Cal.googleLink({ kind: 'session', test: Store.test('exam1'), session: session });
+    check('study session google link is a template', isGoogleCalendarHref(sessionLink) === true);
+    check('study session google link names the session', (new URL(sessionLink).searchParams.get('text') || '').indexOf(session.title) >= 0);
+  }
+  check('week items include the saved class', Cal.weekItems('2026-12-21').some(function (it) { return it.kind === 'event' && it.event.id === 'class1'; }));
+  check('dates helper still works', Dates.monday('2026-12-23') === '2026-12-21');
+  if (__fails) {
+    console.error(__fails + ' failed after week calendar checks');
+    globalThis.__regressionFails = __fails;
+  } else {
+    globalThis.__regressionPassed = __passed;
+  }
+})();
+`;
+
+try {
+  vm.runInContext(weekTests, context, { filename: 'week-calendar-tests.js' });
+} catch (err) {
+  console.error(err && err.stack ? err.stack : err);
+  process.exit(1);
+}
+if (sandbox.__regressionFails) process.exit(1);
+console.log('week calendar: checks passed');
+
 if (extraFails) process.exit(1);
 console.log('file checks passed');
