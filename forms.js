@@ -558,9 +558,9 @@ function openSettings() {
         clear(levelBox);
         const pref = Store.levelPref();
         levelBox.appendChild(chipGroup('Student level', [
-          chip('Middle School', pref === 'middle', function () { Store.setLevel('middle'); drawLevel(); App.refresh(); }, 'set-middle'),
-          chip('High School', pref === 'high', function () { Store.setLevel('high'); drawLevel(); App.refresh(); }, 'set-high'),
-          chip('College', pref === 'college', function () { Store.setLevel('college'); drawLevel(); App.refresh(); }, 'set-college')
+          chip('Middle School', pref === 'middle', function () { Store.setLevel('middle'); api.close(); openSettings(); App.refresh(); }, 'set-middle'),
+          chip('High School', pref === 'high', function () { Store.setLevel('high'); api.close(); openSettings(); App.refresh(); }, 'set-high'),
+          chip('College', pref === 'college', function () { Store.setLevel('college'); api.close(); openSettings(); App.refresh(); }, 'set-college')
         ]));
       }
       drawLevel();

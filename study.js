@@ -313,7 +313,7 @@ function openGuide(guide) {
           box.appendChild(h('section', { class: 'card' },
             h('h2', { class: 'card-title' }, 'Quiz done'),
             h('p', { class: 'big-stat' }, (prog.quizCorrect || 0) + ' of ' + (prog.quizTotal || quiz.length)),
-            h('p', { class: 'sheet-text' }, 'Missed questions are saved so you can redo just those.'),
+            h('p', { class: 'sheet-text' }, (prog.quizCorrect || 0) === (prog.quizTotal || quiz.length) ? 'All correct. You can still try the quiz again.' : 'Missed questions are saved so you can redo just those.'),
             h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { s.quiz = 0; s.picked = ''; s.revealed = false; s.quizScore = 0; draw(); } }, 'Try the quiz again')));
           return;
         }
@@ -337,7 +337,7 @@ function openGuide(guide) {
               let mistakes = (prog.mistakes || []).slice();
               if (!ok) {
                 mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
-                mistakes.push({ id: 'quiz:' + q.id, kind: 'quiz', prompt: q.q, answer: q.a });
+                mistakes.push({ id: 'quiz:' + q.id, kind: 'quiz', prompt: q.q, answer: q.full || q.a });
               } else {
                 mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
               }
@@ -354,7 +354,7 @@ function openGuide(guide) {
           }, choice));
         });
         if (s.revealed) {
-          box.appendChild(h('p', { class: s.picked === q.a ? 'safe-note' : 'form-error' }, s.picked === q.a ? 'Yes. That is right.' : 'Not yet. The answer is: ' + q.a));
+          box.appendChild(h('p', { class: s.picked === q.a ? 'safe-note' : 'form-error' }, s.picked === q.a ? 'Yes. That is right.' : 'Not yet. The answer is: ' + (q.full || q.a)));
           box.appendChild(h('button', {
             class: 'btn btn-primary', type: 'button',
             onclick: function () { s.quiz += 1; s.picked = ''; s.revealed = false; draw(); }
