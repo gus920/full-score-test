@@ -138,6 +138,22 @@ function tabTitle(id) {
   return tab ? tab.title : '';
 }
 
+function isOfficialAppHost() {
+  try {
+    return location.hostname === 'app.gusexperience.org';
+  } catch (err) {
+    return false;
+  }
+}
+
+function hideOfficialHostTestChrome() {
+  if (!isOfficialAppHost()) return;
+  const banner = document.getElementById('test-banner');
+  if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+  const robots = document.querySelector('meta[name="robots"]');
+  if (robots && robots.parentNode) robots.parentNode.removeChild(robots);
+}
+
 function applyTheme() {
   const theme = Store.themePref ? Store.themePref() : 'navy';
   document.documentElement.setAttribute('data-theme', theme);
@@ -186,7 +202,9 @@ function renderWelcome(root) {
       onclick: function () { finishWelcome(name, sports, level, false); }
     }, 'Start my own week'));
     box.appendChild(h('p', { class: 'small-note' }, 'A sample week shows classes, homework, a test with a study plan, and practice. You can clear it in one tap.'));
-    box.appendChild(h('p', { class: 'test-note' }, 'This is a test build. It is not the official site. Tell Coach Gus what you think.'));
+    if (!isOfficialAppHost()) {
+      box.appendChild(h('p', { class: 'test-note' }, 'This is a test build. It is not the official site. Tell Coach Gus what you think.'));
+    }
     box.appendChild(h('button', { class: 'link-btn', type: 'button', onclick: openLegalMenu }, 'Privacy and Terms'));
   }
   draw();
@@ -229,6 +247,7 @@ function whitelisted(params, name, allowed) {
 
 function start() {
   if (window.GUS_FRAMED) return;
+  hideOfficialHostTestChrome();
   document.title = APP_NAME;
   Store.init(function (kind) {
     if (kind === 'recovered') toast('Your saved plans could not be read, so you are starting fresh. A copy is kept on this phone.');
