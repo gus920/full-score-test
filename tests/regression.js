@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v20::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v20::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v20::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v21::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v21::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v21::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.5');
+eq('app version', APP_VERSION, '1.4.6');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -434,6 +434,15 @@ eq('app version', APP_VERSION, '1.4.5');
   check('terms mention third-party licenses', LEGAL_PAGES.terms.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
   check('openLicenses is available', typeof openLicenses === 'function');
   check('license files are in the service worker cache list', APP_FILES.indexOf('./THIRD-PARTY-NOTICES.txt') >= 0 && APP_FILES.indexOf('./LICENSE') >= 0);
+})();
+
+/* 23. Cloudflare Pages redirects /index.html to /, so the worker must not precache that page. */
+(function () {
+  const scope = self.registration.scope;
+  check('precache keeps the directory home path', APP_FILES.indexOf('./') >= 0);
+  check('precache does not include index.html', APP_FILES.indexOf('./index.html') < 0);
+  check('home navigation still covers ./', HOME_PATHS.indexOf(new URL('./', scope).pathname) >= 0);
+  check('home navigation still covers ./index.html', HOME_PATHS.indexOf(new URL('./index.html', scope).pathname) >= 0);
 })();
 
 /* 22. College commitments: tutoring, practice, clubs, Work-Study / Job, conflicts, hours, and old saves. */

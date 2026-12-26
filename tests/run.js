@@ -126,8 +126,17 @@ extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
 extra('test build banner stays on the test site', indexHtml.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
-extra('service worker cache is v20', swSrc.indexOf('full-score-v20::') >= 0);
+extra('service worker cache is v21', swSrc.indexOf('full-score-v21::') >= 0);
 extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
+extra('service worker precache list omits index.html', (function () {
+  const block = /const APP_FILES = \[[\s\S]*?\];/.exec(swSrc);
+  return !!(block && block[0].indexOf("'./'") >= 0 && block[0].indexOf("'./index.html'") < 0);
+})());
+extra('service worker still navigates ./ and ./index.html', swSrc.indexOf("HOME_PATHS = ['./', './index.html']") >= 0);
+extra('service worker refuses redirected cache writes', swSrc.indexOf('res.redirected') >= 0 && swSrc.indexOf('!res.redirected') >= 0);
+extra('service worker serves home only when the cached copy is not redirected', swSrc.indexOf('hit && !hit.redirected') >= 0);
+extra('service worker install verifies the directory home path', swSrc.indexOf("cache.match('./')") >= 0 && swSrc.indexOf("cache.match('./index.html')") < 0);
+extra('service worker handles home navigation before the allow list', swSrc.indexOf("if (req.mode === 'navigate')") < swSrc.indexOf('if (ALLOWED_PATHS.indexOf(url.pathname) < 0) return;'));
 
 const calSrc = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
 extra('calendar.js builds a whole week file', calSrc.indexOf('function buildWeek') >= 0);
@@ -260,3 +269,15 @@ extra('production icon exists', fs.existsSync(path.join(prodRoot, 'assets', 'ico
 
 if (extraFails) process.exit(1);
 console.log('cloudflare production checks passed');
+
+const swRedirect = spawnSync(process.execPath, [path.join(root, 'tests', 'sw_redirect.js')], {
+  cwd: root,
+  encoding: 'utf8'
+});
+if (swRedirect.status !== 0) {
+  console.error(swRedirect.stdout || '');
+  console.error(swRedirect.stderr || '');
+  console.error('FAIL service worker redirect checks');
+  process.exit(1);
+}
+process.stdout.write(swRedirect.stdout || '');

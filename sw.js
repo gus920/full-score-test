@@ -2,11 +2,11 @@
 
 /* Cache Storage is shared by every project on this GitHub Pages site.
    The name includes this install's path so we never delete another project's cache.
-   Change the v20 part on every release, whenever any app file changes. */
+   Change the v21 part on every release, whenever any app file changes. */
 function scopePath() {
   return new URL(self.registration.scope).pathname;
 }
-const CACHE_VERSION = 'full-score-v20::' + scopePath();
+const CACHE_VERSION = 'full-score-v21::' + scopePath();
 /* The photo reader is big, so it has its own cache. It is only saved the first time a kid
    uses Snap a schedule, and it is kept across app updates. Change the ocr version only when vendor/ocr changes. */
 const OCR_VERSION = 'full-score-ocr-v1::' + scopePath();
@@ -19,10 +19,11 @@ function fullScoreOwnsCache(name, path) {
   return name.slice(split + 2) === path;
 }
 
-/* The only files this worker will ever cache or serve from the cache. */
+/* The only files this worker will ever cache or serve from the cache.
+   Precache './' rather than './index.html'. Cloudflare Pages answers /index.html
+   with HTTP 308 to /, and a redirected cached response cannot be served for navigation. */
 const APP_FILES = [
   './',
-  './index.html',
   './styles.css',
   './guard.js',
   './names.js',
@@ -88,7 +89,10 @@ function matchOwn(request) {
 }
 
 function cacheOne(cache, file) {
-  return cache.add(new Request(file, { cache: 'reload' })).catch(function () {
+  return fetch(new Request(file, { cache: 'reload' })).then(function (res) {
+    if (!res || !res.ok || res.redirected || res.type !== 'basic') return null;
+    return cache.put(file, res);
+  }).catch(function () {
     /* One missing file must not block the rest of the install. */
     return null;
   });
@@ -98,7 +102,7 @@ self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(function (cache) {
       return Promise.all(APP_FILES.map(function (file) { return cacheOne(cache, file); })).then(function () {
-        return cache.match('./index.html');
+        return cache.match('./');
       });
     }).then(function (home) {
       if (!home) throw new Error('install-cache');
@@ -174,23 +178,25 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  if (ALLOWED_PATHS.indexOf(url.pathname) < 0) return;
-
+  /* Home navigations run before ALLOWED_PATHS so ./index.html still opens the app
+     even though that file is no longer precached. Serve './' only when it is not redirected. */
   if (req.mode === 'navigate') {
     if (HOME_PATHS.indexOf(url.pathname) < 0) return;
     event.respondWith(
-      matchOwn(new URL('./index.html', self.registration.scope).pathname).then(function (hit) {
-        return hit || fetch(req);
+      matchOwn(new URL('./', self.registration.scope).pathname).then(function (hit) {
+        return (hit && !hit.redirected) ? hit : fetch(req);
       })
     );
     return;
   }
 
+  if (ALLOWED_PATHS.indexOf(url.pathname) < 0) return;
+
   event.respondWith(
     matchOwn(req).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
-        if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, req, res));
+        if (res && res.ok && !res.redirected && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, req, res));
         return res;
       });
     })

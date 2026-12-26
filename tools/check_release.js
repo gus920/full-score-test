@@ -18,13 +18,19 @@ if (!verMatch) {
   process.exit(1);
 }
 const version = verMatch[1];
-const expectedCache = 'full-score-v20::';
+const expectedCache = 'full-score-v21::';
 
 const fails = [];
-if (version !== '1.4.5') fails.push('APP_VERSION is ' + version + ', expected 1.4.5');
+if (version !== '1.4.6') fails.push('APP_VERSION is ' + version + ', expected 1.4.6');
 if (readme.indexOf('Version ' + version + '.') < 0) fails.push('README version does not match APP_VERSION');
 if (sw.indexOf("const CACHE_VERSION = '" + expectedCache + "'") < 0) fails.push('sw.js cache version is stale or unscoped');
 if (sw.indexOf('caches.match(') >= 0) fails.push('sw.js still uses global caches.match()');
+const appFiles = /const APP_FILES = \[[\s\S]*?\];/.exec(sw);
+if (!appFiles || appFiles[0].indexOf("'./'") < 0) fails.push('sw.js no longer precaches ./');
+if (!appFiles || appFiles[0].indexOf("'./index.html'") >= 0) fails.push('sw.js still precaches ./index.html');
+if (sw.indexOf('res.redirected') < 0 || sw.indexOf('hit.redirected') < 0) {
+  fails.push('sw.js does not refuse redirected cache responses');
+}
 if (index.indexOf('noindex, nofollow') < 0) fails.push('index.html is missing the test-build robots tag');
 if (index.indexOf('This is a test build of Full Score. It is not the official site.') < 0) {
   fails.push('index.html is missing the test-build banner');
