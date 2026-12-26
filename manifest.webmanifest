@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Full Score by The GUS Experience",
   "short_name": "Full Score",
-  "description": "School, practice, and rehearsal on one page. Everything stays on your phone.",
+  "description": "School, practice, and rehearsal on one page. Plans stay on your phone unless you share or export them.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

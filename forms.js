@@ -509,7 +509,7 @@ function backupSummary(sum) {
 
 const RESTORE_ERRORS = {
   type: 'That does not look like a Full Score backup file. Nothing was changed.',
-  size: 'That file is too big to restore here. Nothing was changed.',
+  size: 'That file is too big to restore here. Backups must be 5 MiB or smaller. Nothing was changed.',
   newer: 'That backup came from a newer version of the app. Nothing was changed.',
   format: 'That file is not a Full Score backup. Nothing was changed.',
   read: 'Could not read that file. Nothing was changed.',
@@ -558,15 +558,15 @@ function openSettings() {
         clear(levelBox);
         const pref = Store.levelPref();
         levelBox.appendChild(chipGroup('Student level', [
-          chip('Middle School', pref === 'middle', function () { Store.setLevel('middle'); drawLevel(); App.refresh(); }, 'set-middle'),
-          chip('High School', pref === 'high', function () { Store.setLevel('high'); drawLevel(); App.refresh(); }, 'set-high'),
-          chip('College', pref === 'college', function () { Store.setLevel('college'); drawLevel(); App.refresh(); }, 'set-college')
+          chip('Middle School', pref === 'middle', function () { Store.setLevel('middle'); api.close(); openSettings(); App.refresh(); }, 'set-middle'),
+          chip('High School', pref === 'high', function () { Store.setLevel('high'); api.close(); openSettings(); App.refresh(); }, 'set-high'),
+          chip('College', pref === 'college', function () { Store.setLevel('college'); api.close(); openSettings(); App.refresh(); }, 'set-college')
         ]));
       }
       drawLevel();
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'Student level'),
-        h('p', { class: 'sheet-text' }, 'College hides parent sharing and the parent switch by default. You can turn sharing back on below.'),
+        h('p', { class: 'sheet-text' }, 'College hides parent sharing by default. You can turn sharing back on below. Make it my sport still needs the parent switch and the 13 or older check at every student level.'),
         levelBox));
 
       const themeBox = h('div');
@@ -638,7 +638,7 @@ function openSettings() {
         h('p', { class: 'sheet-text' }, h('strong', null, 'Android: '), 'Tap the browser menu, then Install app or Add to Home Screen.'),
         installBox));
 
-      /* For parents: Make it my sport. Off until a grown up turns it on. College skips this gate. */
+      /* For parents: Make it my sport. Off until a grown up turns it on. Age is a separate check. */
       const parentBox = h('div');
       function drawParent() {
         clear(parentBox);
@@ -656,7 +656,7 @@ function openSettings() {
             }
             confirmSheet({
               title: 'For parents and guardians',
-              message: 'Make it my sport writes a study question your teen can copy into an AI chatbot they already use, like ChatGPT or Gemini. Full Score never sends it. This switch does not check that you are a parent. It is a check you make on this phone. Those chatbots have their own rules, and most ask for ages 13 and up. Turn it on?',
+              message: 'Make it my sport writes a study question that can be copied into an AI chatbot already in use, like ChatGPT or Gemini. Full Score never sends it. This switch does not check that you are a parent. It is a check you make on this phone. Those chatbots have their own rules, and most ask for ages 13 and up. Turn it on?',
               confirmText: 'I am the parent. Turn it on'
             }).then(function (yes) {
               if (!yes) return;
@@ -665,18 +665,17 @@ function openSettings() {
               App.refresh();
               const el = parentBox.querySelector('[data-k="parent-sport"]');
               if (el) el.focus();
-              toastIfSaved('Make it my sport is on. Your teen confirms they are 13 or older in the Study tab.');
+              toastIfSaved('Make it my sport is on. The Study tab still asks for a 13 or older check.');
             });
           }
         }, h('span', { class: 'switch-track' }, h('span', { class: 'switch-knob' })), h('span', null, 'Allow Make it my sport (ages 13 and up)')));
       }
-      if (!Labels.college()) {
-        drawParent();
-        body.appendChild(h('section', { class: 'set-sec' },
-          h('h3', null, 'For parents'),
-          h('p', { class: 'sheet-text' }, 'Off at first. This switch is a check on this phone. The app cannot tell if a parent is the one tapping it. When it is on, a student who says they are 13 or older can copy a study question into their own AI chatbot. The app tries to remove common personal details first, but it can miss some. Read the question before you copy it. Do not paste a whole schedule that still has names or addresses. Turning the switch off also clears the age check.'),
-          parentBox));
-      } else {
+      drawParent();
+      body.appendChild(h('section', { class: 'set-sec' },
+        h('h3', null, 'For parents'),
+        h('p', { class: 'sheet-text' }, 'Off at first, including in College mode. This switch is a check on this phone. The app cannot tell if a parent is the one tapping it. When it is on, a student who says they are 13 or older can copy a study question into their own AI chatbot. The app tries to remove common personal details first, but it can miss some. Read the question before you copy it. Do not paste a whole schedule that still has names or addresses. Turning the switch off also clears the age check. Student level does not skip this gate.'),
+        parentBox));
+      if (Labels.college()) {
         const shareBox = h('div');
         function drawShare() {
           clear(shareBox);
@@ -747,9 +746,11 @@ function openSettings() {
         h('p', { class: 'sheet-text' }, 'Only restore backup files you made yourself in this app.'),
         restoreMsg));
 
+      const eraseMsg = h('p', { class: 'form-error', role: 'alert', hidden: true });
       body.appendChild(h('section', { class: 'set-sec danger-sec' },
         h('h3', null, 'Start over'),
         h('p', { class: 'warn-text' }, 'This wipes your homework, tests, schedule, study progress, streak, Time Detective cases and reviews from this phone. It cannot be undone.'),
+        eraseMsg,
         h('button', {
           class: 'btn btn-danger', type: 'button',
           onclick: function () {
@@ -757,16 +758,24 @@ function openSettings() {
               if (!first) return;
               return confirmSheet({ title: 'Last check', message: 'Are you sure? A backup is the only way to get it back.', confirmText: 'Yes, erase it all', danger: true }).then(function (second) {
                 if (!second) return;
+                eraseMsg.hidden = true;
                 if (!Store.eraseAll()) {
-                  api.close();
-                  App.refresh(true);
+                  eraseMsg.textContent = 'Could not erase everything. This browser blocked storage, so your plans are still here. Try again, or clear this site in the browser settings.';
+                  eraseMsg.hidden = false;
+                  toast('Could not erase everything. Your plans are still here.');
                   return;
                 }
                 resetPlannerUi();
                 if (typeof Share !== 'undefined') Share.applyLang();
-                api.close();
-                App.refresh(true);
-                toast('Everything was erased.');
+                const finish = function (cacheOk) {
+                  api.close();
+                  App.refresh(true);
+                  if (cacheOk) toast('Everything was erased.');
+                  else toast('Plans were erased, but the saved offline copy could not be cleared. Close the app and try Erase again.');
+                };
+                if (Store.clearOwnedCaches) {
+                  Store.clearOwnedCaches().then(finish, function () { finish(false); });
+                } else finish(true);
               });
             });
           }
@@ -823,7 +832,8 @@ function openSettings() {
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'About and legal'),
         h('div', { class: 'list' }, legalButtons()),
-        h('p', { class: 'sheet-text' }, 'No account. No ads. No tracking. Your plans stay on this phone. If you erase the browser data or this app, they are gone, so back up sometimes.'),
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { openLicenses(); } }, 'Open source licenses'),
+        h('p', { class: 'sheet-text' }, 'No account. No ads. No tracking. Your plans stay on this phone unless you share, copy, back up, or open a calendar or website link. If you erase the browser data or this app, they are gone, so back up sometimes.'),
         h('p', { class: 'sheet-text' }, APP_NAME + ' is an educational tool only. It is not therapy, medical care, diagnosis, training or nutrition advice.'),
         h('p', { class: 'sheet-text muted' }, 'The GUS Experience, an educational brand of What-A-Rush Media LLC. Version ' + APP_VERSION + '.'),
         h('p', { class: 'credit-line' }, APP_CREDIT),

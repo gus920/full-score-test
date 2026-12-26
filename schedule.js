@@ -129,8 +129,12 @@ function scheduleLinksCard() {
     h('p', { class: 'block-note' }, 'Save a team, athletics, TeamSnap, MaxPreps, or school portal page. One tap opens it. Links stay on this phone.'));
   if (!links.length) card.appendChild(h('p', { class: 'sheet-text' }, 'No links saved yet.'));
   links.forEach(function (link) {
+    const host = Store.linkHost ? Store.linkHost(link.url) : '';
+    const insecure = Store.linkIsHttp ? Store.linkIsHttp(link.url) : false;
     card.appendChild(h('div', { class: 'link-row' },
       h('a', { class: 'btn btn-secondary', href: link.url, target: '_blank', rel: 'noopener noreferrer' }, link.label),
+      host ? h('p', { class: 'link-host' }, host) : null,
+      insecure ? h('p', { class: 'link-http-warn' }, 'This link uses http, not https. Check the site name before you open it.') : null,
       h('button', {
         class: 'btn btn-quiet slim', type: 'button',
         onclick: function () {
@@ -159,7 +163,7 @@ function openLinkSheet() {
       body.appendChild(field('Link', h('input', {
         class: 'input', type: 'url', maxlength: Store.LIMITS.url, placeholder: 'https://', autocomplete: 'off',
         oninput: function (e) { s.url = e.target.value; }
-      }), 'Must start with http:// or https://'));
+      }), 'Must start with http:// or https://. Prefer https://. The saved list shows the site name so a look-alike link cannot hide behind a trusted label.'));
       body.appendChild(err);
       body.appendChild(h('div', { class: 'btn-row' },
         h('button', {

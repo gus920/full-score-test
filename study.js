@@ -313,7 +313,7 @@ function openGuide(guide) {
           box.appendChild(h('section', { class: 'card' },
             h('h2', { class: 'card-title' }, 'Quiz done'),
             h('p', { class: 'big-stat' }, (prog.quizCorrect || 0) + ' of ' + (prog.quizTotal || quiz.length)),
-            h('p', { class: 'sheet-text' }, 'Missed questions are saved so you can redo just those.'),
+            h('p', { class: 'sheet-text' }, (prog.quizCorrect || 0) === (prog.quizTotal || quiz.length) ? 'All correct. You can still try the quiz again.' : 'Missed questions are saved so you can redo just those.'),
             h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { s.quiz = 0; s.picked = ''; s.revealed = false; s.quizScore = 0; draw(); } }, 'Try the quiz again')));
           return;
         }
@@ -337,7 +337,7 @@ function openGuide(guide) {
               let mistakes = (prog.mistakes || []).slice();
               if (!ok) {
                 mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
-                mistakes.push({ id: 'quiz:' + q.id, kind: 'quiz', prompt: q.q, answer: q.a });
+                mistakes.push({ id: 'quiz:' + q.id, kind: 'quiz', prompt: q.q, answer: q.full || q.a });
               } else {
                 mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
               }
@@ -354,7 +354,7 @@ function openGuide(guide) {
           }, choice));
         });
         if (s.revealed) {
-          box.appendChild(h('p', { class: s.picked === q.a ? 'safe-note' : 'form-error' }, s.picked === q.a ? 'Yes. That is right.' : 'Not yet. The answer is: ' + q.a));
+          box.appendChild(h('p', { class: s.picked === q.a ? 'safe-note' : 'form-error' }, s.picked === q.a ? 'Yes. That is right.' : 'Not yet. The answer is: ' + (q.full || q.a)));
           box.appendChild(h('button', {
             class: 'btn btn-primary', type: 'button',
             onclick: function () { s.quiz += 1; s.picked = ''; s.revealed = false; draw(); }
@@ -482,7 +482,6 @@ const SportPrompt = (function () {
   }
 
   function allowed() {
-    if (Labels.college()) return true;
     return !!(Store.data && Store.data.flags.sportPrompts && Store.data.flags.age13);
   }
 
@@ -498,14 +497,10 @@ function removedText(removed) {
 function sportPromptCard() {
   const f = Store.data.flags;
   const card = h('section', { class: 'card sport-card' }, h('h2', { class: 'card-title' }, Labels.t('sportPrompt')));
-  if (Labels.college()) {
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style. Full Score never sends it.'));
-    card.appendChild(h('div', { class: 'btn-row' },
-      h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { openSportPrompt(''); } }, icon('spark', 22), Labels.t('sportPrompt'))));
-    return card;
-  }
   if (!f.sportPrompts) {
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music. This is for ages 13 and up.'));
+    card.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
+      ? 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style. This is for ages 13 and up.'
+      : 'Turn any topic into a question for your own AI helper, explained with your sport or music. This is for ages 13 and up.'));
     card.appendChild(h('p', { class: 'sheet-text muted' }, 'A parent or guardian can turn this on in Settings.'));
     return card;
   }
@@ -520,7 +515,9 @@ function sportPromptCard() {
         openSportPrompt('');
       }
     }, 'Continue');
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music.'));
+    card.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
+      ? 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style.'
+      : 'Turn any topic into a question for your own AI helper, explained with your sport or music.'));
     card.appendChild(h('p', { class: 'small-note' }, 'The box below is your own check. This app cannot tell how old you are.'));
     card.appendChild(h('label', { class: 'switch-line' },
       h('input', { type: 'checkbox', class: 'box', onchange: function (e) { checked = e.target.checked; } }),

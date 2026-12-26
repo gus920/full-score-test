@@ -83,13 +83,30 @@ const Store = (function () {
   const SCHEMA = 2;
   const MARKER = 'full-score';
   const OLD_MARKERS = ['gus-game-plan'];
-  /* Big enough for every list the app allows, including long notes in several languages.
-     Export and restore both use this same byte count. 64 MiB. */
-  const MAX_BACKUP_BYTES = 64 * 1048576;
+  /* Phone-safe restore cap. Export and restore both use this same byte count. 5 MiB. */
+  const MAX_BACKUP_BYTES = 5 * 1048576;
   const LIMITS = { title: 120, name: 40, note: 1000, short: 60, tasks: 3000, events: 3000, tests: 400, cases: 3000, reviews: 300, skips: 400, minutes: 1440, mistakes: 80, guides: 200, links: 20, url: 500 };
   const DEMO = new URLSearchParams(location.search).get('demo') === '1' && isPrivateHost(location.hostname);
-  const KEY = DEMO ? 'gusgameplan.demo' : 'gusgameplan';
-  const BACKUP_KEY = 'gusgameplan.corrupt';
+  const LEGACY_KEY = 'gusgameplan';
+  const LEGACY_DEMO_KEY = 'gusgameplan.demo';
+  const LEGACY_BACKUP_KEY = 'gusgameplan.corrupt';
+
+  /* Scope keys by this install path so other pages on the same GitHub Pages host cannot collide. */
+  function installPath() {
+    try {
+      const path = String((location && location.pathname) || '/');
+      if (!path || path === '/') return '/';
+      if (path.charAt(path.length - 1) === '/') return path;
+      const cut = path.lastIndexOf('/');
+      return cut >= 0 ? path.slice(0, cut + 1) : '/';
+    } catch (err) {
+      return '/';
+    }
+  }
+  const PATH_PREFIX = 'full-score::' + installPath() + '::';
+  const KEY = PATH_PREFIX + (DEMO ? 'demo' : 'data');
+  const BACKUP_KEY = PATH_PREFIX + 'corrupt';
+  const DEMO_KEY = PATH_PREFIX + 'demo';
   const ID_RE = /^[A-Za-z0-9-]{1,40}$/;
   const BLOCKED_KEYS = ['__proto__', 'constructor', 'prototype'];
   /* Control characters and text direction tricks. Tab and new line are handled separately. */
@@ -131,7 +148,8 @@ const Store = (function () {
       tonight: { date: '', done: [] },
       guides: {},
       focus: null,
-      links: []
+      links: [],
+      sampleFill: { name: '', sports: '', thing: '' }
     };
   }
 
@@ -542,6 +560,12 @@ const Store = (function () {
     out.focus = cleanFocus(own(raw, 'focus'));
     const links = own(raw, 'links');
     out.links = cleanList(Array.isArray(links) ? links : [], LIMITS.links, cleanLink);
+    const fill = own(raw, 'sampleFill');
+    out.sampleFill = {
+      name: str(own(fill, 'name'), LIMITS.name),
+      sports: str(own(fill, 'sports'), LIMITS.short),
+      thing: THINGS.indexOf(own(fill, 'thing')) >= 0 ? own(fill, 'thing') : ''
+    };
     return out;
   }
 
@@ -647,6 +671,26 @@ const Store = (function () {
     return clean;
   }
 
+  function migrateLegacyKeys() {
+    try {
+      const legacyMain = DEMO ? LEGACY_DEMO_KEY : LEGACY_KEY;
+      if (localStorage.getItem(KEY) === null) {
+        const legacy = localStorage.getItem(legacyMain);
+        if (legacy !== null) localStorage.setItem(KEY, legacy);
+      }
+      if (localStorage.getItem(KEY) !== null && localStorage.getItem(legacyMain) !== null) {
+        localStorage.removeItem(legacyMain);
+      }
+      if (localStorage.getItem(BACKUP_KEY) === null) {
+        const legacyBackup = localStorage.getItem(LEGACY_BACKUP_KEY);
+        if (legacyBackup !== null) localStorage.setItem(BACKUP_KEY, legacyBackup);
+      }
+      if (localStorage.getItem(BACKUP_KEY) !== null && localStorage.getItem(LEGACY_BACKUP_KEY) !== null) {
+        localStorage.removeItem(LEGACY_BACKUP_KEY);
+      }
+    } catch (err) { /* blocked storage is handled by the later read */ }
+  }
+
   function pullExternal() {
     if (memoryOnly) return false;
     let text = null;
@@ -655,7 +699,15 @@ const Store = (function () {
     } catch (err) {
       return false;
     }
-    if (!text) return false;
+    /* Another tab erased the plan. Load a blank copy and do not write it back. */
+    if (!text) {
+      data = defaults();
+      loadedRev = null;
+      conflict = false;
+      stale = false;
+      lastWriteOk = true;
+      return true;
+    }
     let parsed = null;
     try {
       parsed = JSON.parse(text);
@@ -760,6 +812,7 @@ const Store = (function () {
     MAX_BACKUP_BYTES: MAX_BACKUP_BYTES,
     init(errorCallback) {
       onSaveError = errorCallback;
+      migrateLegacyKeys();
       if (DEMO) {
         data = seedDemo();
         loadedRev = null;
@@ -810,6 +863,14 @@ const Store = (function () {
     isStale() { return stale; },
     markStale() { stale = true; },
     storageKey() { return KEY; },
+    storageKeys() { return [KEY, BACKUP_KEY, DEMO_KEY, LEGACY_KEY, LEGACY_DEMO_KEY, LEGACY_BACKUP_KEY]; },
+    installPath: installPath,
+    linkHost(url) {
+      try { return new URL(String(url || '')).hostname || ''; } catch (err) { return ''; }
+    },
+    linkIsHttp(url) {
+      try { return new URL(String(url || '')).protocol === 'http:'; } catch (err) { return false; }
+    },
     bytes: byteLength,
     pullExternal: pullExternal,
     remoteNewer() {
@@ -1109,6 +1170,11 @@ const Store = (function () {
       data.tasks = data.tasks.filter(function (t) { return !t.sample; });
       data.events = data.events.filter(function (e) { return !e.sample; });
       data.tests = data.tests.filter(function (t) { return !t.sample; });
+      const fill = data.sampleFill || { name: '', sports: '', thing: '' };
+      if (fill.name && data.profile.name === fill.name) data.profile.name = '';
+      if (fill.sports && data.profile.sports === fill.sports) data.profile.sports = '';
+      if (fill.thing && data.profile.thing === fill.thing) data.profile.thing = '';
+      data.sampleFill = { name: '', sports: '', thing: '' };
       data.flags.sampleWeek = false;
       save();
     },
@@ -1118,10 +1184,20 @@ const Store = (function () {
       (bundle.tasks || []).forEach(function (t) { t.sample = true; Store.saveTask(t); });
       (bundle.events || []).forEach(function (e) { e.sample = true; Store.saveEvent(e); });
       (bundle.tests || []).forEach(function (t) { t.sample = true; Store.saveTest(t); });
+      data.sampleFill = { name: '', sports: '', thing: '' };
       if (bundle.profile) {
-        if (bundle.profile.name && !data.profile.name) data.profile.name = str(bundle.profile.name, LIMITS.name);
-        if (bundle.profile.sports && !data.profile.sports) data.profile.sports = str(bundle.profile.sports, LIMITS.short);
-        if (bundle.profile.thing) data.profile.thing = THINGS.indexOf(bundle.profile.thing) >= 0 ? bundle.profile.thing : data.profile.thing;
+        if (bundle.profile.name && !data.profile.name) {
+          data.profile.name = str(bundle.profile.name, LIMITS.name);
+          data.sampleFill.name = data.profile.name;
+        }
+        if (bundle.profile.sports && !data.profile.sports) {
+          data.profile.sports = str(bundle.profile.sports, LIMITS.short);
+          data.sampleFill.sports = data.profile.sports;
+        }
+        if (bundle.profile.thing && !data.profile.thing && THINGS.indexOf(bundle.profile.thing) >= 0) {
+          data.profile.thing = bundle.profile.thing;
+          data.sampleFill.thing = data.profile.thing;
+        }
       }
       data.profile.welcomed = true;
       data.flags.sampleWeek = true;
@@ -1225,11 +1301,28 @@ const Store = (function () {
       lastWriteOk = true;
       return true;
     },
+    /* Drop this app's Cache Storage entries. Other projects on the same host are left alone. */
+    clearOwnedCaches() {
+      if (typeof caches === 'undefined' || !caches.keys) return Promise.resolve(true);
+      const path = installPath();
+      return caches.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (name) {
+          if (typeof name !== 'string' || name.indexOf('full-score-') !== 0) return false;
+          const split = name.indexOf('::');
+          if (split < 0) return /^full-score-(ocr-)?v\d+$/.test(name);
+          return name.slice(split + 2) === path;
+        }).map(function (name) { return caches.delete(name); }));
+      }).then(function () { return true; }, function () { return false; });
+    },
     /* True only when the old copy was removed from browser storage. */
     eraseAll() {
       try {
         localStorage.removeItem(KEY);
         localStorage.removeItem(BACKUP_KEY);
+        localStorage.removeItem(DEMO_KEY);
+        localStorage.removeItem(LEGACY_KEY);
+        localStorage.removeItem(LEGACY_DEMO_KEY);
+        localStorage.removeItem(LEGACY_BACKUP_KEY);
       } catch (err) {
         memoryOnly = true;
         lastWriteOk = false;

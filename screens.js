@@ -16,15 +16,25 @@ function stopTimer() {
   if (UI.focusTimerId) { clearInterval(UI.focusTimerId); UI.focusTimerId = null; }
 }
 
-/* Drops drafts that belong to the previous dataset. Call after erase or a saved restore. */
-function resetPlannerUi() {
+/* Drops drafts that belong to the previous dataset. Call after erase or a saved restore.
+   Incoming cross-tab updates pass { fromRemote: true } so this tab never writes back. */
+function resetPlannerUi(opts) {
+  const fromRemote = !!(opts && opts.fromRemote);
   stopTimer();
   UI.weekStart = null;
   UI.selDay = null;
   UI.det = { mode: 'home' };
   UI.reviewDraft = null;
   UI.reviewKey = '';
-  if (typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
+  if (!fromRemote && typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
+}
+
+/* Load another tab's plan without writing localStorage. Used by storage events and tests. */
+function applyRemotePlanUpdate() {
+  if (typeof Store === 'undefined' || !Store.pullExternal) return false;
+  const changed = Store.pullExternal();
+  if (changed) resetPlannerUi({ fromRemote: true });
+  return changed;
 }
 
 /* Subject names are student text, so the map cannot use Object's built-in keys. */
@@ -241,8 +251,7 @@ function comingUpList() {
         h('span', { class: 'row-title' }, it.title),
         h('span', { class: 'row-sub' },
           it.subject ? h('span', { class: 'tag blue' }, it.subject) : null,
-          h('span', { class: 'tag warm' }, Labels.dayCount(it.days)),
-          h('span', { class: 'tag' }, Dates.label(it.date, Dates.today())))));
+          h('span', { class: 'tag warm' }, Labels.dayCount(it.days)))));
   }));
 }
 
@@ -331,14 +340,18 @@ function renderWeek(root) {
       if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else nOther++;
     });
   });
-  let nTests = 0;
-  days.forEach(function (d) { nTests += Store.testsOn(d).length; });
+  let nTests = 0, nSessions = 0;
+  days.forEach(function (d) {
+    nTests += Store.testsOn(d).length;
+    nSessions += Store.sessionsOn(d).length;
+  });
   const parts = [];
   if (nTests) parts.push(plural(nTests, Labels.college() ? 'exam' : 'test'));
   if (nTasks) parts.push(plural(nTasks, 'task'));
   if (nPractice) parts.push(plural(nPractice, 'practice'));
   if (nGames) parts.push(plural(nGames, 'game'));
   if (nOther) parts.push(plural(nOther, 'other event'));
+  if (nSessions) parts.push(plural(nSessions, 'study session'));
 
   function go(weeks, focusKey) {
     UI.weekStart = Dates.add(UI.weekStart, weeks * 7);
@@ -510,6 +523,7 @@ function renderFocusCard(root) {
     Store.setFocus(f);
   }
   const left = focusLeft(f);
+  const finished = left <= 0 && f.state !== 'ready';
   const digits = h('div', { class: 'digits', role: 'timer', 'aria-label': 'Focus time left' }, clockText(left));
   const tick = function () {
     const cur = Store.data.focus || f;
@@ -523,9 +537,11 @@ function renderFocusCard(root) {
     h('h2', { class: 'card-title' }, f.mode === 'break' ? '5-minute break' : '25-minute focus'),
     h('p', { class: 'sheet-text' }, 'A short block next to Time Detective. Pause or reset any time.'),
     digits,
-    h('p', { class: 'timer-state' }, f.state === 'running' ? 'Running. You can lock your phone.' : f.state === 'paused' ? 'Paused.' : 'Ready when you are.'));
+    h('p', { class: 'timer-state' }, finished ? (f.mode === 'break' ? 'Break is done.' : "Time's up.") : f.state === 'running' ? 'Running. You can lock your phone.' : f.state === 'paused' ? 'Paused.' : 'Ready when you are.'));
   const controls = h('div', { class: 'timer-controls' });
-  if (f.state !== 'running') {
+  if (finished) {
+    /* The block is over. Resume would not add time. */
+  } else if (f.state !== 'running') {
     controls.appendChild(h('button', {
       class: 'btn btn-primary big', type: 'button',
       onclick: function () {
@@ -569,8 +585,14 @@ function renderFocusCard(root) {
       }
     }, 'Log this session'));
   }
-  if (f.mode === 'break' && focusElapsed(f) >= 5 * 60000) {
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Break is done. Ready for another focus block?'));
+  if (f.mode === 'break' && finished) {
+    card.appendChild(h('button', {
+      class: 'btn btn-primary', type: 'button',
+      onclick: function () {
+        Store.setFocus({ mode: 'focus', state: 'ready', startedAt: 0, accumMs: 0, breakOn: true, logged: false });
+        App.refresh();
+      }
+    }, 'Start another focus block'));
   }
   root.appendChild(card);
   tick();

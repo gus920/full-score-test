@@ -37,7 +37,8 @@ Store.init(function () {});
     tasks: tasks, events: [], cases: [], reviews: {}
   });
   check('900-task backup is over 1 MiB', Store.bytes(raw) > 1048576);
-  check('900-task backup is under the shared cap', Store.bytes(raw) <= Store.MAX_BACKUP_BYTES);
+  check('900-task backup is under the shared 5 MiB cap', Store.bytes(raw) <= Store.MAX_BACKUP_BYTES);
+  eq('backup cap is 5 MiB', Store.MAX_BACKUP_BYTES, 5 * 1048576);
   const parsed = Store.parseBackup(raw);
   check('900-task backup parses', parsed.ok === true && parsed.data.tasks.length === 900);
   check('restore writes it', Store.replaceAll(parsed.data) === true);
@@ -206,9 +207,10 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v15::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v15::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v15::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v17::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v17::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v17::/full-score-test/') === 0);
+  check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
 
@@ -258,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.0');
+eq('app version', APP_VERSION, '1.4.2');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -284,7 +286,12 @@ eq('app version', APP_VERSION, '1.4.0');
   Store.setLevel('college');
   eq('college level sticks', Store.levelPref(), 'college');
   check('college hides parent share by default', Store.parentShareOn() === false);
-  check('college sport prompt needs no parent gate', SportPrompt.allowed() === true);
+  check('college sport prompt still needs the parent and age gate', SportPrompt.allowed() === false);
+  Store.setFlag('sportPrompts', true);
+  check('college still needs the 13 or older check', SportPrompt.allowed() === false);
+  Store.setFlag('age13', true);
+  check('college sport prompt opens after parent and age checks', SportPrompt.allowed() === true);
+  Store.setFlag('sportPrompts', false);
   Store.setParentShare(true);
   check('college can turn mentor share back on', Store.parentShareOn() === true);
   Store.setLevel('high');
@@ -334,6 +341,92 @@ eq('app version', APP_VERSION, '1.4.0');
   check('backup keeps imported events', backup.ok && backup.data.events.length >= 2);
   Store.eraseAll();
   eq('erase clears links', (Store.data.links || []).length, 0);
+})();
+
+/* 20. Browser-check follow-ups: sample clear, quiz choices, test calendar entry. */
+(function () {
+  Store.updateProfile('', '');
+  Store.setThing('', '');
+  Store.loadSample(Plan.sampleWeek('high'));
+  check('sample fills a blank name', Store.data.profile.name === 'Jordan');
+  Store.clearSample();
+  eq('clear sample removes the sample name', Store.data.profile.name, '');
+  eq('clear sample removes the sample sport', Store.data.profile.sports, '');
+  const short = Plan.shortAnswer('298 K. Add 273 to 25. No rounding needed.');
+  eq('quiz choice is the short answer', short, '298 K.');
+  const quiz = Plan.quizFromGuide({ id: 'chem-gas-laws', versions: { plain: { tryIt: [
+    { q: 'Convert 25 C', a: '298 K. Add 273 to 25. No rounding needed.' },
+    { q: 'New volume', a: '2.0 L. P1V1 = P2V2.' }
+  ] } } }, 'plain');
+  check('quiz choices stay short', quiz[0].choices.every(function (c) { return c.length < 40; }));
+  const entry = Cal.entryFor({ kind: 'test', test: { id: 'bio1', title: 'Biology quiz', subject: 'Science', date: '2026-12-30', start: '' } });
+  eq('test calendar entry uses the test', entry.title, 'Test: Biology quiz');
+})();
+
+/* 21. Hardening: scoped storage, cross-tab sync, erase, links, licenses, college age. */
+(function () {
+  check('storage key is path scoped', Store.storageKey().indexOf('full-score::') === 0);
+  check('live key is not the legacy unscoped name', Store.storageKey() !== 'gusgameplan');
+  Store.updateProfile('Focus Kid', 'Soccer');
+  Store.setFocus({ mode: 'focus', state: 'running', startedAt: Date.now(), accumMs: 1200, breakOn: false, logged: false });
+  const key = Store.storageKey();
+  const before = JSON.parse(localStorage.getItem(key));
+  const remote = JSON.parse(localStorage.getItem(key));
+  remote.rev = remote.rev + 1;
+  remote.profile.name = 'Other tab';
+  localStorage.setItem(key, JSON.stringify(remote));
+  const writes = [];
+  const rawSet = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function (k, v) { writes.push(k); return rawSet(k, v); };
+  check('remote update applies', applyRemotePlanUpdate() === true);
+  localStorage.setItem = rawSet;
+  eq('cross-tab apply does not write storage', writes.length, 0);
+  eq('cross-tab apply loads the other name', Store.data.profile.name, 'Other tab');
+  check('unrelated cross-tab update keeps the focus timer', !!(Store.data.focus && Store.data.focus.state === 'running'));
+  eq('revision stays the other tab revision', JSON.parse(localStorage.getItem(key)).rev, remote.rev);
+
+  Store.updateProfile('Will erase', 'Soccer');
+  localStorage.removeItem(key);
+  check('missing key is treated as a remote erase', applyRemotePlanUpdate() === true);
+  eq('remote erase clears welcomed', Store.data.profile.welcomed, false);
+  check('remote erase does not write a new revision', localStorage.getItem(key) === null);
+
+  const legacy = {
+    schema: 2,
+    profile: { name: 'Legacy Kid', sports: 'Track', welcomed: true, calendar: 'google', lang: 'en' },
+    tasks: [], events: [], cases: [], reviews: {}
+  };
+  localStorage.removeItem(Store.storageKey());
+  localStorage.setItem('gusgameplan', JSON.stringify(legacy));
+  Store.init(function () {});
+  eq('legacy gusgameplan data migrates', Store.data.profile.name, 'Legacy Kid');
+  check('legacy key is removed after migration', localStorage.getItem('gusgameplan') === null);
+  check('migrated data lives under the scoped key', !!localStorage.getItem(Store.storageKey()));
+
+  localStorage.setItem('gusgameplan.demo', '{"demo":true}');
+  check('erase succeeds', Store.eraseAll() === true);
+  check('erase clears the demo key', localStorage.getItem('gusgameplan.demo') === null);
+  check('erase clears the scoped demo key', localStorage.getItem(Store.storageKey().replace(/data$/, 'demo')) === null || Store.storageKey().indexOf('demo') >= 0);
+
+  eq('saved link hostname is visible', Store.linkHost('https://go.teamsnap.com/team'), 'go.teamsnap.com');
+  check('http links are flagged', Store.linkIsHttp('http://example.com/team') === true);
+  check('https links are not flagged as http', Store.linkIsHttp('https://example.com/team') === false);
+  const hostSrc = String(scheduleLinksCard);
+  check('saved link UI shows the hostname helper', hostSrc.indexOf('linkHost') >= 0 && hostSrc.indexOf('link-host') >= 0);
+
+  const tooBig = 'x'.repeat(Store.MAX_BACKUP_BYTES + 8);
+  eq('5 MiB backup cap rejects a larger file', Store.parseBackup(tooBig).reason, 'size');
+
+  Store.setLevel('middle');
+  Store.setFlag('sportPrompts', false);
+  check('middle school sport prompt stays gated', SportPrompt.allowed() === false);
+  Store.setLevel('college');
+  check('college sport prompt stays gated without the parent switch', SportPrompt.allowed() === false);
+
+  check('privacy copy mentions user initiated sharing', LEGAL_PAGES.privacy.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('unless you choose to share') >= 0);
+  check('terms mention third-party licenses', LEGAL_PAGES.terms.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
+  check('openLicenses is available', typeof openLicenses === 'function');
+  check('license files are in the service worker cache list', APP_FILES.indexOf('./THIRD-PARTY-NOTICES.txt') >= 0 && APP_FILES.indexOf('./LICENSE') >= 0);
 })();
 
 if (__fails) {

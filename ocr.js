@@ -7,6 +7,9 @@ const OCR = (function () {
   const MAX_TEXT = 5000;
   const MAX_SUGGESTIONS = 20;
   const MAX_SIDE = 2000;
+  const MAX_DECODE_SIDE = 8192;
+  const MAX_PIXELS = 4096 * 4096;
+  const MAX_FILE_BYTES = 20 * 1048576;
   const BAD = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]/g;
   let loading = null;
 
@@ -27,21 +30,41 @@ const OCR = (function () {
     return loading;
   }
 
-  /* Big phone photos are shrunk first. It is faster, and it turns iPhone photos into a plain picture. */
+  function photoTooBig() {
+    const err = new Error('photo-too-big');
+    err.code = 'photo-too-big';
+    return err;
+  }
+
+  /* Big phone photos are shrunk first. It is faster, and it turns iPhone photos into a plain picture.
+     Oversized decoded bitmaps are refused or downscaled before OCR so a huge image cannot freeze the phone. */
   function prepare(file) {
+    if (file && typeof file.size === 'number' && file.size > MAX_FILE_BYTES) return Promise.reject(photoTooBig());
     if (!window.createImageBitmap || !window.HTMLCanvasElement) return Promise.resolve(file);
     return createImageBitmap(file).then(function (bmp) {
-      const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+      const side = Math.max(bmp.width || 0, bmp.height || 0);
+      const pixels = (bmp.width || 0) * (bmp.height || 0);
+      if (!side || side > MAX_DECODE_SIDE || pixels > MAX_PIXELS) {
+        if (bmp.close) bmp.close();
+        throw photoTooBig();
+      }
+      const scale = Math.min(1, MAX_SIDE / side);
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bmp.width * scale));
       canvas.height = Math.max(1, Math.round(bmp.height * scale));
       const ctx = canvas.getContext('2d');
       ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
       if (bmp.close) bmp.close();
-      return new Promise(function (resolve) {
-        canvas.toBlob(function (blob) { resolve(blob || file); }, 'image/png');
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(photoTooBig());
+        }, 'image/png');
       });
-    }).catch(function () { return file; });
+    }).catch(function (err) {
+      if (err && err.code === 'photo-too-big') throw err;
+      throw photoTooBig();
+    });
   }
 
   /* If the sheet closed before the worker existed, stop it as soon as it arrives. */
@@ -404,7 +427,7 @@ function openScanSheet() {
         err.hidden = true;
         if (!file || busy) return;
         if (!/^image\//.test(file.type || 'image/')) { showError('That is not a photo. Pick a picture of your schedule.'); return; }
-        if (file.size > 25 * 1024 * 1024) { showError('That photo is too big. Try a smaller one or a screenshot.'); return; }
+        if (file.size > 20 * 1024 * 1024) { showError('That photo is too big. Try a smaller one or a screenshot.'); return; }
         busy = true;
         meter.hidden = false;
         setProgress(0.02, 'Getting the photo reader ready');
@@ -422,7 +445,9 @@ function openScanSheet() {
           if (api.closed || (err && err.message === 'cancelled')) return;
           meter.hidden = true;
           status.textContent = '';
-          showError(navigator.onLine === false
+          showError(err && err.code === 'photo-too-big'
+            ? 'That photo is too large to read safely on this phone. Try a smaller picture or a screenshot.'
+            : navigator.onLine === false
             ? 'The photo reader needs internet the first time so it can download. After that it works with no internet. Try again when you are online.'
             : 'I could not read that photo. Try again with more light, or type it in yourself.');
         });

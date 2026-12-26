@@ -2,11 +2,11 @@
 
 /* Cache Storage is shared by every project on this GitHub Pages site.
    The name includes this install's path so we never delete another project's cache.
-   Change the v15 part on every release, whenever any app file changes. */
+   Change the v17 part on every release, whenever any app file changes. */
 function scopePath() {
   return new URL(self.registration.scope).pathname;
 }
-const CACHE_VERSION = 'full-score-v15::' + scopePath();
+const CACHE_VERSION = 'full-score-v17::' + scopePath();
 /* The photo reader is big, so it has its own cache. It is only saved the first time a kid
    uses Snap a schedule, and it is kept across app updates. Change the ocr version only when vendor/ocr changes. */
 const OCR_VERSION = 'full-score-ocr-v1::' + scopePath();
@@ -40,6 +40,13 @@ const APP_FILES = [
   './study.js',
   './app.js',
   './manifest.webmanifest',
+  './LICENSE',
+  './THIRD-PARTY-NOTICES.txt',
+  './vendor/ocr/LICENSE-tesseract.js.txt',
+  './vendor/ocr/LICENSE-tesseract.js-core.txt',
+  './vendor/ocr/tesseract.min.js.LICENSE.txt',
+  './vendor/ocr/worker.min.js.LICENSE.txt',
+  './vendor/ocr/README.txt',
   './guides/index.json',
   './guides/chem-gas-laws.json',
   './guides/chem-balancing.json',
@@ -74,11 +81,29 @@ const GUIDE_RE = /^[a-z0-9-]{1,60}\.json$/;
 const ALLOWED_PATHS = APP_FILES.map(function (f) { return new URL(f, self.registration.scope).pathname; });
 const HOME_PATHS = ['./', './index.html'].map(function (f) { return new URL(f, self.registration.scope).pathname; });
 
+function matchOwn(request) {
+  return caches.open(CACHE_VERSION).then(function (cache) {
+    return cache.match(request, { ignoreSearch: true });
+  });
+}
+
+function cacheOne(cache, file) {
+  return cache.add(new Request(file, { cache: 'reload' })).catch(function () {
+    /* One missing file must not block the rest of the install. */
+    return null;
+  });
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(function (cache) {
-      return cache.addAll(APP_FILES.map(function (f) { return new Request(f, { cache: 'reload' }); }));
-    }).then(function () { return self.skipWaiting(); })
+      return Promise.all(APP_FILES.map(function (file) { return cacheOne(cache, file); })).then(function () {
+        return cache.match('./index.html');
+      });
+    }).then(function (home) {
+      if (!home) throw new Error('install-cache');
+      return self.skipWaiting();
+    })
   );
 });
 
@@ -126,7 +151,7 @@ self.addEventListener('fetch', function (event) {
       let settled = false;
       const timer = setTimeout(function () {
         if (settled) return;
-        caches.match(url.pathname).then(function (hit) {
+        matchOwn(url.pathname).then(function (hit) {
           if (settled) return;
           settled = true;
           resolve(hit || Response.error());
@@ -138,12 +163,12 @@ self.addEventListener('fetch', function (event) {
         settled = true;
         if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, url.pathname, res));
         if (res && res.ok) resolve(res);
-        else caches.match(url.pathname).then(function (hit) { resolve(hit || res); });
+        else matchOwn(url.pathname).then(function (hit) { resolve(hit || res); });
       }).catch(function () {
         clearTimeout(timer);
         if (settled) return;
         settled = true;
-        caches.match(url.pathname).then(function (hit) { resolve(hit || Response.error()); });
+        matchOwn(url.pathname).then(function (hit) { resolve(hit || Response.error()); });
       });
     }));
     return;
@@ -154,7 +179,7 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate') {
     if (HOME_PATHS.indexOf(url.pathname) < 0) return;
     event.respondWith(
-      caches.match(new URL('./index.html', self.registration.scope).pathname, { ignoreSearch: true }).then(function (hit) {
+      matchOwn(new URL('./index.html', self.registration.scope).pathname).then(function (hit) {
         return hit || fetch(req);
       })
     );
@@ -162,7 +187,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+    matchOwn(req).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
         if (res && res.ok && res.type === 'basic') event.waitUntil(keepInCache(CACHE_VERSION, req, res));
