@@ -170,12 +170,14 @@ const OCR = (function () {
     { kind: 'homework', words: ['due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'tarea', 'proyecto', 'ensayo escrito'] },
     { kind: 'game', words: ['game', 'vs', 'match', 'meet', 'tournament', 'scrimmage', 'invitational', 'partido', 'juego', 'torneo'] },
     { kind: 'practice', words: ['practice', 'rehearsal', 'lesson', 'training', 'workout', 'sectional', 'sectionals', 'practica', 'entrenamiento', 'ensayo'] },
+    { kind: 'job', words: ['job', 'shift', 'workstudy', 'work-study', 'trabajo'] },
     { kind: 'other', words: ['concert', 'recital', 'performance', 'show', 'meeting', 'trip', 'concierto', 'reunion'] }
   ];
 
   function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
   function kindOf(line) {
+    if (/\bwork[\s-]?study\b/.test(plain(line))) return 'job';
     const words = plain(line).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/);
     for (let i = 0; i < KINDS.length; i++) {
       for (let j = 0; j < KINDS[i].words.length; j++) {
@@ -400,6 +402,7 @@ function ocrKindNames() {
     ['test', Labels.t('test')],
     ['practice', Labels.t('practice')],
     ['game', Labels.t('game')],
+    ['job', Labels.t('job')],
     ['other', Labels.t('other')]
   ];
 }
@@ -506,7 +509,7 @@ function saveScanItems(items) {
       : it.kind === 'test'
         ? Store.saveTest({ id: Store.uid(), title: it.title, subject: '', date: it.date, start: it.start || '', notes: '', done: false, doneOn: '' })
         : Store.saveEvent({
-        id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
+        id: Store.uid(), type: it.kind === 'practice' || it.kind === 'game' || it.kind === 'job' ? it.kind : 'other', title: it.title, sport: '', date: it.date,
         start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
       });
     if (ok) { it.saved = true; it.include = false; saved += 1; }

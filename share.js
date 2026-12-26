@@ -60,7 +60,9 @@ const Share = (function () {
       ? (es() ? 'Práctica' : 'Practice')
       : e.type === 'game'
         ? (es() ? 'Partido' : 'Game')
-        : (es() ? 'Ensayo o evento' : 'Rehearsal or event');
+        : e.type === 'job'
+          ? (es() ? 'Trabajo y estudio' : Labels.t('job'))
+          : (es() ? 'Ensayo o evento' : (Labels.college() ? Labels.t('other') : 'Rehearsal or event'));
     const time = rangeText(e.start, e.end);
     const parts = [type + ': ' + (e.title || '')];
     if (e.sport) parts.push(e.sport);

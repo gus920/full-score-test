@@ -242,7 +242,7 @@ const Store = (function () {
     const date = own(e, 'date');
     if (!title || !Dates.valid(date)) return null;
     const typeIn = own(e, 'type');
-    const type = typeIn === 'practice' || typeIn === 'game' ? typeIn : 'other';
+    const type = typeIn === 'practice' || typeIn === 'game' || typeIn === 'job' ? typeIn : 'other';
     const rawDays = own(e, 'days');
     const days = [];
     if (Array.isArray(rawDays)) {
@@ -799,11 +799,133 @@ const Store = (function () {
       tests: (d.tests || []).length,
       practices: d.events.filter(function (e) { return e.type === 'practice'; }).length,
       games: d.events.filter(function (e) { return e.type === 'game'; }).length,
+      jobs: d.events.filter(function (e) { return e.type === 'job'; }).length,
       other: d.events.filter(function (e) { return e.type === 'other'; }).length,
       cases: d.cases.length,
       reviews: Object.keys(d.reviews).length,
       links: (d.links || []).length
     };
+  }
+
+  function minutesOf(t) {
+    return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  }
+
+  function eventMinutes(e) {
+    if (!e || !Dates.validTime(e.start)) return 0;
+    const start = minutesOf(e.start);
+    let end = Dates.validTime(e.end) ? minutesOf(e.end) : start + 60;
+    if (end <= start) end = start + 60;
+    return end - start;
+  }
+
+  function spanOf(start, end) {
+    if (!Dates.validTime(start)) return null;
+    const a = minutesOf(start);
+    let b = Dates.validTime(end) ? minutesOf(end) : a + 60;
+    if (b <= a) b = a + 60;
+    return { start: a, end: b };
+  }
+
+  function spansOverlap(a, b) {
+    return !!(a && b && a.start < b.end && b.start < a.end);
+  }
+
+  function hoursLabel(min) {
+    const n = Math.max(0, Math.round(min || 0));
+    if (!n) return '0 hr';
+    if (n < 60) return n + ' min';
+    const h = Math.floor(n / 60);
+    const m = n % 60;
+    if (!m) return h + ' hr';
+    return h + ' hr ' + m + ' min';
+  }
+
+  function eventDays(e, from, span) {
+    const days = [];
+    if (!e) return days;
+    if (!e.repeat) {
+      days.push(e.date);
+      return days;
+    }
+    const start = Dates.valid(from) ? from : e.date;
+    const n = span || 56;
+    for (let i = 0; i < n; i++) {
+      const d = Dates.add(start, i);
+      if (Store.occursOn(e, d)) days.push(d);
+    }
+    return days;
+  }
+
+  function weekHours(weekStart) {
+    const start = Dates.valid(weekStart) ? Dates.monday(weekStart) : Dates.monday(Dates.today());
+    const out = { classMin: 0, practiceMin: 0, gameMin: 0, jobMin: 0, studyMin: 0, otherMin: 0, totalMin: 0 };
+    for (let i = 0; i < 7; i++) {
+      const day = Dates.add(start, i);
+      Store.eventsOn(day).forEach(function (e) {
+        const min = eventMinutes(e);
+        if (e.type === 'job') out.jobMin += min;
+        else if (e.type === 'practice') out.practiceMin += min;
+        else if (e.type === 'game') out.gameMin += min;
+        else if (e.type === 'other') out.classMin += min;
+        else out.otherMin += min;
+      });
+      Store.sessionsOn(day).forEach(function () { out.studyMin += 45; });
+      Store.testsOn(day).forEach(function (t) {
+        if (t.start) out.studyMin += 60;
+      });
+    }
+    out.totalMin = out.classMin + out.practiceMin + out.gameMin + out.jobMin + out.studyMin + out.otherMin;
+    return out;
+  }
+
+  function overlapError(ev) {
+    const clean = cleanEvent(ev);
+    if (!clean || !clean.start) return '';
+    const mine = spanOf(clean.start, clean.end);
+    const from = clean.repeat && clean.date < Dates.today() ? Dates.monday(Dates.today()) : clean.date;
+    const days = eventDays(clean, from, 56);
+    for (let i = 0; i < days.length; i++) {
+      const day = days[i];
+      const others = Store.eventsOn(day);
+      for (let j = 0; j < others.length; j++) {
+        const other = others[j];
+        if (other.id === clean.id || !other.start) continue;
+        if (spansOverlap(mine, spanOf(other.start, other.end))) {
+          const kind = other.type === 'job' ? 'Work-Study / Job' : other.type === 'practice' ? 'practice' : other.type === 'game' ? 'game' : 'class or activity';
+          return 'This time overlaps ' + other.title + ' (' + kind + ') on ' + Dates.label(day, Dates.today()) + '. Pick a time that does not overlap.';
+        }
+      }
+      const tests = Store.testsOn(day);
+      for (let k = 0; k < tests.length; k++) {
+        const t = tests[k];
+        if (!t.start) continue;
+        if (spansOverlap(mine, spanOf(t.start, ''))) {
+          return 'This time overlaps ' + t.title + ' on ' + Dates.label(day, Dates.today()) + '. Pick a time that does not overlap.';
+        }
+      }
+    }
+    return '';
+  }
+
+  function weekConflicts(weekStart) {
+    const start = Dates.valid(weekStart) ? Dates.monday(weekStart) : Dates.monday(Dates.today());
+    const found = [];
+    const seen = Object.create(null);
+    for (let i = 0; i < 7; i++) {
+      const day = Dates.add(start, i);
+      const timed = Store.eventsOn(day).filter(function (e) { return !!e.start; });
+      for (let a = 0; a < timed.length; a++) {
+        for (let b = a + 1; b < timed.length; b++) {
+          if (!spansOverlap(spanOf(timed[a].start, timed[a].end), spanOf(timed[b].start, timed[b].end))) continue;
+          const key = day + ':' + timed[a].id + ':' + timed[b].id;
+          if (seen[key]) continue;
+          seen[key] = true;
+          found.push({ day: day, a: timed[a], b: timed[b] });
+        }
+      }
+    }
+    return found;
   }
 
   return {
@@ -1219,6 +1341,11 @@ const Store = (function () {
         return sa < sb ? -1 : sa > sb ? 1 : 0;
       });
     },
+    eventMinutes: eventMinutes,
+    hoursLabel: hoursLabel,
+    weekHours: weekHours,
+    overlapError: overlapError,
+    weekConflicts: weekConflicts,
     tasksDueOn(day) {
       return data.tasks.filter(function (t) { return t.due === day; });
     },

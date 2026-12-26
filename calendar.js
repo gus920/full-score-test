@@ -155,6 +155,7 @@ const Cal = (function () {
     const every = item.every === true && e.repeat;
     const date = every ? firstRepeatDay(e.date, e.days) : item.day;
     const extra = [];
+    if (e.type === 'job') extra.push(Labels.t('job'));
     if (e.sport) extra.push(e.sport);
     if (e.type === 'game') extra.push(e.home === 'home' ? 'Home' : 'Away');
     const span = e.start ? timedEnd(date, e.start, e.end) : null;
@@ -240,7 +241,7 @@ const Cal = (function () {
     return Dates.monday(Dates.today());
   }
 
-  /* Every class, practice, game, test, due assignment, and study session in this Monday to Sunday week. */
+  /* Every class, practice, game, Work-Study / Job shift, test, due assignment, and study session in this Monday to Sunday week. */
   function weekItems(weekStart) {
     const days = [];
     const start = weekStartOf(weekStart);
@@ -452,7 +453,9 @@ function openWeekUploadSheet(weekStart) {
         const items = Cal.weekItems(start);
         body.appendChild(h('p', { class: 'sheet-text' }, 'Week of ' + Dates.short(start) + '. The file is made on this phone. Google Calendar or Apple Calendar sees it only if you pick the file.'));
         if (!items.length) {
-          body.appendChild(h('p', { class: 'sheet-text' }, 'Nothing is on this week yet. Add a class, practice, game, test, homework due date, or study session, then come back to upload the week.'));
+          body.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
+            ? 'Nothing is on this week yet. Add a class, practice, game, Work-Study / Job shift, exam, assignment due date, or study session, then come back to upload the week.'
+            : 'Nothing is on this week yet. Add a class, practice, game, test, homework due date, or study session, then come back to upload the week.'));
           return;
         }
         body.appendChild(h('p', { class: 'small-note' }, 'Step ' + s.step + ' of 2'));
