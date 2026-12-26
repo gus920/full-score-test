@@ -260,6 +260,7 @@ button.row { font-weight: inherit; }
 }
 .row.event.game .event-icon { background: #FFE6CF; color: #B25A00; }
 .row.event.other .event-icon { background: #E8EEF7; color: var(--navy); }
+.row.event.job .event-icon { background: #E4F4EA; color: #1C6B3C; }
 
 /* Week */
 .week-head { display: flex; align-items: center; gap: 10px; }
@@ -376,6 +377,8 @@ textarea.input { resize: vertical; min-height: 88px; }
 }
 .chip.on { background: var(--blue); color: var(--white); border-color: var(--blue); }
 .segmented { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: #E3EAF4; padding: 4px; border-radius: 14px; }
+.segmented.kinds-6 { grid-template-columns: repeat(3, 1fr); }
+.segmented.kinds-6 .seg { font-size: 13px; line-height: 1.15; padding: 6px 4px; }
 .study-tabs { grid-template-columns: repeat(4, 1fr) !important; margin: 12px 0; }
 .seg { min-height: 48px; border: 0; border-radius: 10px; background: transparent; font-weight: 800; color: var(--muted); font-size: 15px; padding: 0 2px; }
 .seg.on { background: var(--navy); color: var(--white); }
@@ -641,6 +644,20 @@ textarea.input { resize: vertical; min-height: 88px; }
 .link-host { margin: 0; font-size: 14px; color: var(--muted); word-break: break-all; }
 .link-http-warn { margin: 0; font-size: 14px; font-weight: 700; color: var(--warm-ink); }
 .license-text { white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.45; }
+.hours-card { margin-top: 14px; }
+.hours-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.hours-row { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.hours-total { margin-top: 12px; font-weight: 800; color: var(--navy); }
+.conflict-card { margin-top: 14px; background: var(--warm-bg); }
+.print-week h4 { margin: 14px 0 6px; color: var(--navy); }
+.print-day p { margin: 0 0 4px; }
+
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #app, .tabbar, .topbar, .app-footer, .test-banner, .toast, .sheet-head, .sheet .btn { display: none !important; }
+  .backdrop { display: block !important; position: static !important; background: #fff !important; padding: 0 !important; }
+  .sheet, .sheet-body, .print-week { display: block !important; position: static !important; max-height: none !important; height: auto !important; box-shadow: none !important; overflow: visible !important; }
+}
 
 [data-theme="forest"] {
   --navy: #0B3D2E;

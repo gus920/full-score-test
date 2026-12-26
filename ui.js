@@ -22,6 +22,8 @@ const ICONS = {
   trash: [['path', { d: 'M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5' }]],
   edit: [['path', { d: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3' }]],
   clock: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M12 7v5l3 2' }]],
+  work: [['rect', { x: 3, y: 8, width: 18, height: 12, rx: 2 }], ['path', { d: 'M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18' }]],
+  print: [['path', { d: 'M7 8V4h10v4M7 16H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2' }], ['rect', { x: 7, y: 14, width: 10, height: 6, rx: 1 }]],
   play: [['path', { d: 'M7 5l12 7-12 7z', fill: 'currentColor' }]],
   pause: [['path', { d: 'M8 5v14M16 5v14', 'stroke-width': 4 }]],
   download: [['path', { d: 'M12 4v11M7 11l5 5 5-5M5 20h14' }]],

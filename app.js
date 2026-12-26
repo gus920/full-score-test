@@ -190,7 +190,7 @@ function renderWelcome(root) {
     box.appendChild(field('What should I call you? (optional)',
       h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.name, autocomplete: 'off', value: name, oninput: function (e) { name = e.target.value; } }),
       'Stays on this phone. You can leave it blank or use a nickname.'));
-    box.appendChild(field(level === 'college' ? 'Team, club, or job (optional)' : 'Your sport or sports (optional)',
+    box.appendChild(field(level === 'college' ? 'Team, club, or Work-Study / Job (optional)' : 'Your sport or sports (optional)',
       h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', value: sports, oninput: function (e) { sports = e.target.value; } })));
     box.appendChild(h('p', { class: 'small-note' }, Labels.t('underAge')));
     box.appendChild(h('button', {
@@ -201,7 +201,9 @@ function renderWelcome(root) {
       class: 'btn btn-secondary', type: 'button',
       onclick: function () { finishWelcome(name, sports, level, false); }
     }, 'Start my own week'));
-    box.appendChild(h('p', { class: 'small-note' }, 'A sample week shows classes, homework, a test with a study plan, and practice. You can clear it in one tap.'));
+    box.appendChild(h('p', { class: 'small-note' }, level === 'college'
+      ? 'A sample week shows classes, assignments, an exam with a study plan, club practice, and a Work-Study / Job shift. You can clear it in one tap.'
+      : 'A sample week shows classes, homework, a test with a study plan, and practice. You can clear it in one tap.'));
     if (!isOfficialAppHost()) {
       box.appendChild(h('p', { class: 'test-note' }, 'This is a test build. It is not the official site. Tell Coach Gus what you think.'));
     }

@@ -113,9 +113,10 @@ function sessionRow(row, today) {
 }
 
 function eventRow(e, day) {
-  const name = e.type === 'practice' ? 'ball' : e.type === 'game' ? 'trophy' : 'flag';
+  const name = e.type === 'practice' ? 'ball' : e.type === 'game' ? 'trophy' : e.type === 'job' ? 'work' : 'flag';
   const time = Dates.range(e.start, e.end);
   const bits = [];
+  if (e.type === 'job') bits.push(Labels.t('job'));
   if (e.sport) bits.push(e.sport);
   if (e.type === 'game') bits.push(e.home === 'home' ? 'Home' : 'Away');
   if (e.location) bits.push(e.location);
@@ -125,7 +126,73 @@ function eventRow(e, day) {
       h('span', { class: 'row-title' }, e.title),
       h('span', { class: 'row-sub' },
         h('span', { class: 'tag' }, time || 'Sometime today'),
-        bits.length ? h('span', { class: 'tag' }, bits.join(', ')) : null)));
+        bits.length ? h('span', { class: 'tag' + (e.type === 'job' ? ' blue' : '') }, bits.join(', ')) : null)));
+}
+
+function hoursCard(weekStart) {
+  const hrs = Store.weekHours(weekStart);
+  const rows = [
+    [Labels.college() ? 'Class / Lecture' : 'Class or other', hrs.classMin],
+    ['Practice', hrs.practiceMin],
+    ['Game', hrs.gameMin],
+    [Labels.t('job'), hrs.jobMin],
+    ['Study blocks', hrs.studyMin]
+  ].filter(function (row) { return row[1] > 0 || (Labels.college() && row[0] === Labels.t('job')); });
+  return h('section', { class: 'card hours-card' },
+    h('h2', { class: 'card-title' }, 'Hours this week'),
+    h('p', { class: 'block-note' }, 'Timed classes, athletics, Work-Study / Job shifts, and study blocks. A missing end time counts as 1 hour.'),
+    h('div', { class: 'hours-list' }, rows.map(function (row) {
+      return h('div', { class: 'hours-row' }, h('span', null, row[0]), h('strong', null, Store.hoursLabel(row[1])));
+    })),
+    h('p', { class: 'hours-total' }, 'Total committed time: ' + Store.hoursLabel(hrs.totalMin)));
+}
+
+function conflictCard(weekStart) {
+  const hits = Store.weekConflicts(weekStart);
+  if (!hits.length) return null;
+  return h('section', { class: 'card conflict-card' },
+    h('h2', { class: 'card-title' }, 'Times that overlap'),
+    h('p', { class: 'block-note' }, 'Classes, study, athletics, and Work-Study / Job shifts should not overlap. Edit one of these to free the time.'),
+    h('div', { class: 'list' }, hits.map(function (hit) {
+      return h('p', { class: 'sheet-text' }, Dates.label(hit.day, Dates.today()) + ': ' + hit.a.title + ' and ' + hit.b.title);
+    })));
+}
+
+function printWeekButton(weekStart) {
+  return h('button', {
+    class: 'btn btn-secondary', type: 'button', 'data-k': 'print-week',
+    onclick: function () { openPrintWeek(weekStart); }
+  }, icon('print', 22), 'Print this week');
+}
+
+function openPrintWeek(weekStart) {
+  const start = Dates.valid(weekStart) ? Dates.monday(weekStart) : Dates.monday(Dates.today());
+  openSheet({
+    title: 'Print this week',
+    build: function (body) {
+      const hrs = Store.weekHours(start);
+      body.appendChild(h('div', { class: 'print-week', id: 'print-week' },
+        h('h3', { class: 'detail-title' }, 'Full Score week of ' + Dates.short(start)),
+        h('p', { class: 'sheet-text' }, 'Hours: Class ' + Store.hoursLabel(hrs.classMin) + ', Practice ' + Store.hoursLabel(hrs.practiceMin) + ', Game ' + Store.hoursLabel(hrs.gameMin) + ', ' + Labels.t('job') + ' ' + Store.hoursLabel(hrs.jobMin) + ', Study ' + Store.hoursLabel(hrs.studyMin) + '.'),
+        Plan.weekDays(start).map(function (day) {
+          const bits = [];
+          Store.testsOn(day).forEach(function (t) { bits.push((Labels.college() ? 'Exam: ' : 'Test: ') + t.title + (t.start ? ', ' + Dates.time(t.start) : '')); });
+          Store.sessionsOn(day).forEach(function (row) { bits.push('Study: ' + row.session.title + ': ' + row.test.title); });
+          Store.eventsOn(day).forEach(function (e) {
+            const kind = e.type === 'job' ? Labels.t('job') + ': ' : '';
+            bits.push(kind + e.title + (e.start ? ', ' + Dates.range(e.start, e.end) : ''));
+          });
+          Store.tasksDueOn(day).forEach(function (t) { bits.push((t.done ? 'Done: ' : 'Due: ') + t.title); });
+          return h('div', { class: 'print-day' },
+            h('h4', null, Dates.long(day)),
+            bits.length ? bits.map(function (line) { return h('p', null, line); }) : h('p', { class: 'muted' }, 'Open day'));
+        })));
+      body.appendChild(h('button', {
+        class: 'btn btn-primary', type: 'button', 'data-k': 'print-go',
+        onclick: function () { window.print(); }
+      }, icon('print', 22), 'Print'));
+    }
+  });
 }
 
 function section(title, note, kids, cls) {
@@ -334,11 +401,11 @@ function renderWeek(root) {
   for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
   if (days.indexOf(UI.selDay) < 0) UI.selDay = days[0];
 
-  let nTasks = 0, nPractice = 0, nGames = 0, nOther = 0;
+  let nTasks = 0, nPractice = 0, nGames = 0, nJobs = 0, nOther = 0;
   days.forEach(function (d) {
     nTasks += Store.tasksDueOn(d).length;
     Store.eventsOn(d).forEach(function (e) {
-      if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else nOther++;
+      if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else if (e.type === 'job') nJobs++; else nOther++;
     });
   });
   let nTests = 0, nSessions = 0;
@@ -351,7 +418,8 @@ function renderWeek(root) {
   if (nTasks) parts.push(plural(nTasks, 'task'));
   if (nPractice) parts.push(plural(nPractice, 'practice'));
   if (nGames) parts.push(plural(nGames, 'game'));
-  if (nOther) parts.push(plural(nOther, 'other event'));
+  if (nJobs) parts.push(plural(nJobs, Labels.college() ? 'Work-Study / Job shift' : 'job shift'));
+  if (nOther) parts.push(Labels.college() ? plural(nOther, 'class', 'classes') : plural(nOther, 'other event'));
   if (nSessions) parts.push(plural(nSessions, 'study session'));
 
   function go(weeks, focusKey) {
@@ -368,7 +436,10 @@ function renderWeek(root) {
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', 'data-k': 'week-next', onclick: function () { go(1, 'week-next'); } }, icon('right'))));
 
   root.appendChild(shareWeekButton());
-  root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(start)));
+  root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(start), printWeekButton(start)));
+  root.appendChild(hoursCard(start));
+  const clashes = conflictCard(start);
+  if (clashes) root.appendChild(clashes);
   root.appendChild(scheduleLinksCard());
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
@@ -401,7 +472,9 @@ function renderWeek(root) {
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, sel); })));
   if (tasks.length) root.appendChild(section(Labels.t('dueWeek'), '', tasks.map(function (t) { return taskRow(t, today); })));
   if (!events.length && !tasks.length && !tests.length && !sessions.length) {
-    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
+    root.appendChild(h('div', { class: 'empty small' }, h('p', null, Labels.college()
+      ? 'Nothing on this day yet. Tap the orange + to add a class, Work-Study / Job shift, exam, or assignment.'
+      : 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
 
   const calItems = [];
@@ -811,12 +884,13 @@ function weekStats(start) {
   for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
   const end = days[6];
   const tasks = Store.data.tasks.filter(function (t) { return t.due >= start && t.due <= end; });
-  let practices = 0, games = 0;
+  let practices = 0, games = 0, jobs = 0;
   days.forEach(function (d) {
-    Store.eventsOn(d).forEach(function (e) { if (e.type === 'practice') practices++; else if (e.type === 'game') games++; });
+    Store.eventsOn(d).forEach(function (e) { if (e.type === 'practice') practices++; else if (e.type === 'game') games++; else if (e.type === 'job') jobs++; });
   });
+  const hours = Store.weekHours(start);
   const cases = Store.data.cases.filter(function (c) { return c.date >= start && c.date <= end; });
-  return { due: tasks.length, done: tasks.filter(function (t) { return t.done; }).length, practices: practices, games: games, cases: cases.length, gap: caseStats(cases).avgDiff };
+  return { due: tasks.length, done: tasks.filter(function (t) { return t.done; }).length, practices: practices, games: games, jobs: jobs, jobMin: hours.jobMin, cases: cases.length, gap: caseStats(cases).avgDiff };
 }
 
 function renderReview(root) {
@@ -831,11 +905,14 @@ function renderReview(root) {
   const gapText = st.cases ? (Math.round(st.gap) > 0 ? '+' + Math.round(st.gap) + ' min' : Math.round(st.gap) < 0 ? Math.abs(Math.round(st.gap)) + ' min less' : 'Right on') : 'None yet';
 
   root.appendChild(h('p', { class: 'block-note lead' }, 'Film study for your week. Keep one thing. Change one thing.'));
+  root.appendChild(hoursCard(key));
+  root.appendChild(printWeekButton(key));
   root.appendChild(h('section', { class: 'card' },
     h('h2', { class: 'card-title' }, 'Week of ' + Dates.short(key)),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, st.done + ' of ' + st.due), h('span', { class: 'stat-label' }, 'homework done')),
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, String(st.practices + st.games)), h('span', { class: 'stat-label' }, plural(st.practices, 'practice') + ', ' + plural(st.games, 'game'))),
+      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, Store.hoursLabel(st.jobMin)), h('span', { class: 'stat-label' }, Labels.t('job') + ', ' + plural(st.jobs, 'shift'))),
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, String(st.cases)), h('span', { class: 'stat-label' }, st.cases === 1 ? 'detective case' : 'detective cases')),
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, gapText), h('span', { class: 'stat-label' }, 'average gap')))));
 

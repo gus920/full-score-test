@@ -57,6 +57,7 @@ const IcsImport = (function () {
     if (/\b(exam|test|quiz|midterm|final|examen|prueba)\b/.test(text)) return 'test';
     if (/\b(game|vs\.?|match|meet|tournament|scrimmage)\b/.test(text)) return 'game';
     if (/\b(practice|training|workout|rehearsal|lift|film)\b/.test(text)) return 'practice';
+    if (/\b(job|shift|work-study|workstudy|work study)\b/.test(text)) return 'job';
     if (/\b(lab)\b/.test(text)) return 'homework';
     if (/\b(lecture|class|seminar|section)\b/.test(text)) return 'other';
     if (/\b(homework|assignment|paper|essay|due)\b/.test(text)) return 'homework';
@@ -106,7 +107,7 @@ const IcsImport = (function () {
       } else if (it.kind === 'homework') {
         ok = Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: it.location || '', done: false, doneOn: '' });
       } else {
-        const type = it.kind === 'game' || it.kind === 'practice' ? it.kind : 'other';
+        const type = it.kind === 'game' || it.kind === 'practice' || it.kind === 'job' ? it.kind : 'other';
         ok = Store.saveEvent({
           id: Store.uid(), type: type, title: it.title, sport: '', date: it.date,
           start: it.start || '', end: it.start && it.end ? it.end : '', repeat: false, days: [], skips: [],
@@ -236,6 +237,7 @@ function openIcsSheet() {
           const kinds = [
             ['practice', Labels.t('practice')],
             ['game', Labels.t('game')],
+            ['job', Labels.t('job')],
             ['other', Labels.t('other')],
             ['test', Labels.t('test')],
             ['homework', Labels.t('homework')]

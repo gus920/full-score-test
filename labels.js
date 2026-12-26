@@ -16,6 +16,8 @@ const Labels = (function () {
     practiceLong: 'Practice or rehearsal',
     game: 'Game',
     other: 'Other',
+    job: 'Job',
+    jobLong: 'Job or work shift',
     classItem: 'Class',
     assignmentQ: 'What is the homework?',
     assignmentPh: 'Math worksheet 4.2',
@@ -23,6 +25,10 @@ const Labels = (function () {
     testPh: 'Science test: Gas laws',
     practiceQ: 'Name',
     practicePh: 'Practice',
+    jobQ: 'Shift or job name',
+    jobPh: 'After school job',
+    jobRoleQ: 'Job or role (optional)',
+    jobRolePh: 'Cashier',
     sportQ: 'Sport (optional)',
     dueToday: 'To do today',
     dueWeek: 'Homework due',
@@ -42,9 +48,11 @@ const Labels = (function () {
     test: 'Exam / Test',
     testLong: 'Exam / Test',
     practice: 'Practice',
-    practiceLong: 'Practice, club, or shift',
+    practiceLong: 'Practice or club',
     game: 'Game',
     other: 'Class / Lecture',
+    job: 'Work-Study / Job',
+    jobLong: 'Work-Study / Job',
     classItem: 'Class / Lecture',
     assignmentQ: 'What is the assignment?',
     assignmentPh: 'History paper draft',
@@ -52,7 +60,11 @@ const Labels = (function () {
     testPh: 'Chemistry midterm',
     practiceQ: 'Name',
     practicePh: 'Club meeting',
-    sportQ: 'Team, club, or job (optional)',
+    jobQ: 'Shift or job name',
+    jobPh: 'Library desk',
+    jobRoleQ: 'Job or role (optional)',
+    jobRolePh: 'Library assistant',
+    sportQ: 'Team, club, or Work-Study / Job (optional)',
     dueToday: 'Due today',
     dueWeek: 'Assignments due',
     coming: 'Coming up',
@@ -73,6 +85,7 @@ const Labels = (function () {
     if (kind === 'test') return t('test');
     if (kind === 'practice') return t('practice');
     if (kind === 'game') return t('game');
+    if (kind === 'job') return t('job');
     return t('other');
   }
 
