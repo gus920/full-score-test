@@ -60,7 +60,9 @@ const Share = (function () {
       ? (es() ? 'Práctica' : 'Practice')
       : e.type === 'game'
         ? (es() ? 'Partido' : 'Game')
-        : (es() ? 'Ensayo o evento' : 'Rehearsal or event');
+        : e.type === 'work'
+          ? (es() ? 'Trabajo o Work-Study' : 'Work-Study / Job')
+          : (es() ? 'Ensayo o evento' : (Labels.college() ? 'Class or lecture' : 'Rehearsal or event'));
     const time = rangeText(e.start, e.end);
     const parts = [type + ': ' + (e.title || '')];
     if (e.sport) parts.push(e.sport);
@@ -280,7 +282,10 @@ function drawWeekImage() {
     const lines = [];
     tests.forEach(function (t) { lines.push((Labels.college() ? 'Exam: ' : 'Test: ') + t.title); });
     tasks.forEach(function (t) { lines.push((t.done ? 'Done: ' : 'Due: ') + t.title); });
-    events.forEach(function (e) { lines.push(e.title + (e.start ? '  ' + Dates.time(e.start) : '')); });
+    events.forEach(function (e) {
+      const prefix = e.type === 'work' ? 'Work-Study / Job: ' : '';
+      lines.push(prefix + e.title + (e.start ? '  ' + Dates.time(e.start) : ''));
+    });
     if (!lines.length) lines.push('Open day');
     const shown = lines.slice(0, 3);
     shown.forEach(function (line) {

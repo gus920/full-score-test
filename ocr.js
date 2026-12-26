@@ -167,6 +167,7 @@ const OCR = (function () {
   };
   const KINDS = [
     { kind: 'test', words: ['test', 'quiz', 'exam', 'midterm', 'final', 'examen', 'prueba'] },
+    { kind: 'work', words: ['work-study', 'work study', 'workstudy', 'shift', 'job'] },
     { kind: 'homework', words: ['due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'tarea', 'proyecto', 'ensayo escrito'] },
     { kind: 'game', words: ['game', 'vs', 'match', 'meet', 'tournament', 'scrimmage', 'invitational', 'partido', 'juego', 'torneo'] },
     { kind: 'practice', words: ['practice', 'rehearsal', 'lesson', 'training', 'workout', 'sectional', 'sectionals', 'practica', 'entrenamiento', 'ensayo'] },
@@ -395,13 +396,15 @@ const OCR = (function () {
 /* ---------- Screens: pick a photo, wait, confirm and edit, then save ---------- */
 
 function ocrKindNames() {
-  return [
+  const list = [
     ['homework', Labels.t('homework')],
     ['test', Labels.t('test')],
     ['practice', Labels.t('practice')],
     ['game', Labels.t('game')],
     ['other', Labels.t('other')]
   ];
+  if (Labels.college()) list.splice(3, 0, ['work', Labels.t('work')]);
+  return list;
 }
 
 function openScanSheet() {
@@ -505,10 +508,14 @@ function saveScanItems(items) {
       ? Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: '', done: false, doneOn: '' })
       : it.kind === 'test'
         ? Store.saveTest({ id: Store.uid(), title: it.title, subject: '', date: it.date, start: it.start || '', notes: '', done: false, doneOn: '' })
-        : Store.saveEvent({
-        id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
-        start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
-      });
+        : (function () {
+        const ev = {
+          id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
+          start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
+        };
+        if (Store.eventConflict(ev)) return null;
+        return Store.saveEvent(ev);
+      })();
     if (ok) { it.saved = true; it.include = false; saved += 1; }
     else failed.push(it);
   });

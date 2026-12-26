@@ -6,7 +6,7 @@ Live test page: https://gus920.github.io/full-score-test/
 
 Plans stay on your phone unless you share, copy, back up, or open a calendar or website link. There is no sign in, no ads, and no account. Nothing is sent to us.
 
-Version 1.4.4. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
+Version 1.4.5. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
 
 ## Production site on Cloudflare Pages
 

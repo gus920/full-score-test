@@ -55,6 +55,7 @@ const IcsImport = (function () {
   function guessKind(title, location) {
     const text = ((title || '') + ' ' + (location || '')).toLowerCase();
     if (/\b(exam|test|quiz|midterm|final|examen|prueba)\b/.test(text)) return 'test';
+    if (/\b(work-study|work study|workstudy|job|shift)\b/.test(text)) return 'work';
     if (/\b(game|vs\.?|match|meet|tournament|scrimmage)\b/.test(text)) return 'game';
     if (/\b(practice|training|workout|rehearsal|lift|film)\b/.test(text)) return 'practice';
     if (/\b(lab)\b/.test(text)) return 'homework';
@@ -106,12 +107,14 @@ const IcsImport = (function () {
       } else if (it.kind === 'homework') {
         ok = Store.saveTask({ id: Store.uid(), title: it.title, subject: '', due: it.date, est: 0, notes: it.location || '', done: false, doneOn: '' });
       } else {
-        const type = it.kind === 'game' || it.kind === 'practice' ? it.kind : 'other';
-        ok = Store.saveEvent({
+        const type = it.kind === 'game' || it.kind === 'practice' || it.kind === 'work' ? it.kind : 'other';
+        const ev = {
           id: Store.uid(), type: type, title: it.title, sport: '', date: it.date,
           start: it.start || '', end: it.start && it.end ? it.end : '', repeat: false, days: [], skips: [],
           home: 'home', location: it.location || ''
-        });
+        };
+        if (Store.eventConflict(ev)) ok = null;
+        else ok = Store.saveEvent(ev);
       }
       if (ok) saved += 1;
       else failed.push(it);
@@ -240,6 +243,7 @@ function openIcsSheet() {
             ['test', Labels.t('test')],
             ['homework', Labels.t('homework')]
           ];
+          if (Labels.college()) kinds.splice(2, 0, ['work', Labels.t('work')]);
           card.appendChild(field('Type', h('select', {
             class: 'input',
             onchange: function (e) { it.kind = e.target.value; }

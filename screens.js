@@ -94,6 +94,7 @@ function testRow(t, today) {
 
 function sessionRow(row, today) {
   const s = row.session;
+  const time = Dates.range(s.start, s.end);
   return h('div', { class: 'row task' + (s.done ? ' done' : '') },
     h('button', {
       class: 'check' + (s.done ? ' on' : ''), type: 'button',
@@ -109,13 +110,14 @@ function sessionRow(row, today) {
       h('span', { class: 'row-title' }, s.title + ': ' + row.test.title),
       h('span', { class: 'row-sub' },
         h('span', { class: 'tag blue' }, 'Study session'),
-        h('span', { class: 'tag' }, Dates.label(s.date, today)))));
+        h('span', { class: 'tag' }, time || Dates.label(s.date, today)))));
 }
 
 function eventRow(e, day) {
-  const name = e.type === 'practice' ? 'ball' : e.type === 'game' ? 'trophy' : 'flag';
+  const name = e.type === 'practice' ? 'ball' : e.type === 'game' ? 'trophy' : e.type === 'work' ? 'clock' : 'flag';
   const time = Dates.range(e.start, e.end);
   const bits = [];
+  if (e.type === 'work') bits.push(Labels.t('work'));
   if (e.sport) bits.push(e.sport);
   if (e.type === 'game') bits.push(e.home === 'home' ? 'Home' : 'Away');
   if (e.location) bits.push(e.location);
@@ -334,11 +336,11 @@ function renderWeek(root) {
   for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
   if (days.indexOf(UI.selDay) < 0) UI.selDay = days[0];
 
-  let nTasks = 0, nPractice = 0, nGames = 0, nOther = 0;
+  let nTasks = 0, nPractice = 0, nGames = 0, nWork = 0, nOther = 0;
   days.forEach(function (d) {
     nTasks += Store.tasksDueOn(d).length;
     Store.eventsOn(d).forEach(function (e) {
-      if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else nOther++;
+      if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else if (e.type === 'work') nWork++; else nOther++;
     });
   });
   let nTests = 0, nSessions = 0;
@@ -351,7 +353,8 @@ function renderWeek(root) {
   if (nTasks) parts.push(plural(nTasks, 'task'));
   if (nPractice) parts.push(plural(nPractice, 'practice'));
   if (nGames) parts.push(plural(nGames, 'game'));
-  if (nOther) parts.push(plural(nOther, 'other event'));
+  if (nWork) parts.push(plural(nWork, 'Work-Study / Job shift'));
+  if (nOther) parts.push(Labels.college() ? plural(nOther, 'class', 'classes') : plural(nOther, 'other event'));
   if (nSessions) parts.push(plural(nSessions, 'study session'));
 
   function go(weeks, focusKey) {
@@ -401,7 +404,9 @@ function renderWeek(root) {
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, sel); })));
   if (tasks.length) root.appendChild(section(Labels.t('dueWeek'), '', tasks.map(function (t) { return taskRow(t, today); })));
   if (!events.length && !tasks.length && !tests.length && !sessions.length) {
-    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
+    root.appendChild(h('div', { class: 'empty small' }, h('p', null, Labels.college()
+      ? 'Nothing on this day yet. Tap the orange + to add a class, Work-Study / Job shift, exam, or assignment.'
+      : 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
 
   const calItems = [];
@@ -811,12 +816,16 @@ function weekStats(start) {
   for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
   const end = days[6];
   const tasks = Store.data.tasks.filter(function (t) { return t.due >= start && t.due <= end; });
-  let practices = 0, games = 0;
+  let practices = 0, games = 0, work = 0;
   days.forEach(function (d) {
-    Store.eventsOn(d).forEach(function (e) { if (e.type === 'practice') practices++; else if (e.type === 'game') games++; });
+    Store.eventsOn(d).forEach(function (e) {
+      if (e.type === 'practice') practices++;
+      else if (e.type === 'game') games++;
+      else if (e.type === 'work') work++;
+    });
   });
   const cases = Store.data.cases.filter(function (c) { return c.date >= start && c.date <= end; });
-  return { due: tasks.length, done: tasks.filter(function (t) { return t.done; }).length, practices: practices, games: games, cases: cases.length, gap: caseStats(cases).avgDiff };
+  return { due: tasks.length, done: tasks.filter(function (t) { return t.done; }).length, practices: practices, games: games, work: work, cases: cases.length, gap: caseStats(cases).avgDiff };
 }
 
 function renderReview(root) {
@@ -835,7 +844,9 @@ function renderReview(root) {
     h('h2', { class: 'card-title' }, 'Week of ' + Dates.short(key)),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, st.done + ' of ' + st.due), h('span', { class: 'stat-label' }, 'homework done')),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, String(st.practices + st.games)), h('span', { class: 'stat-label' }, plural(st.practices, 'practice') + ', ' + plural(st.games, 'game'))),
+      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, String(st.practices + st.games + (st.work || 0))), h('span', { class: 'stat-label' }, Labels.college()
+        ? plural(st.practices, 'practice') + ', ' + plural(st.games, 'game') + ', ' + plural(st.work || 0, 'Work-Study / Job shift')
+        : plural(st.practices, 'practice') + ', ' + plural(st.games, 'game'))),
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, String(st.cases)), h('span', { class: 'stat-label' }, st.cases === 1 ? 'detective case' : 'detective cases')),
       h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, gapText), h('span', { class: 'stat-label' }, 'average gap')))));
 

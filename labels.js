@@ -16,6 +16,10 @@ const Labels = (function () {
     practiceLong: 'Practice or rehearsal',
     game: 'Game',
     other: 'Other',
+    work: 'Work-Study / Job',
+    workShort: 'Work-Study',
+    workQ: 'What is the Work-Study or job?',
+    workPh: 'Library desk shift',
     classItem: 'Class',
     assignmentQ: 'What is the homework?',
     assignmentPh: 'Math worksheet 4.2',
@@ -24,6 +28,7 @@ const Labels = (function () {
     practiceQ: 'Name',
     practicePh: 'Practice',
     sportQ: 'Sport (optional)',
+    profileSportQ: 'Your sport or sports (optional)',
     dueToday: 'To do today',
     dueWeek: 'Homework due',
     coming: 'Coming up',
@@ -42,9 +47,13 @@ const Labels = (function () {
     test: 'Exam / Test',
     testLong: 'Exam / Test',
     practice: 'Practice',
-    practiceLong: 'Practice, club, or shift',
+    practiceLong: 'Practice or club',
     game: 'Game',
     other: 'Class / Lecture',
+    work: 'Work-Study / Job',
+    workShort: 'Work-Study',
+    workQ: 'What is the Work-Study or job?',
+    workPh: 'Library desk shift',
     classItem: 'Class / Lecture',
     assignmentQ: 'What is the assignment?',
     assignmentPh: 'History paper draft',
@@ -52,7 +61,8 @@ const Labels = (function () {
     testPh: 'Chemistry midterm',
     practiceQ: 'Name',
     practicePh: 'Club meeting',
-    sportQ: 'Team, club, or job (optional)',
+    sportQ: 'Team or club (optional)',
+    profileSportQ: 'Team, club, Work-Study, or Job (optional)',
     dueToday: 'Due today',
     dueWeek: 'Assignments due',
     coming: 'Coming up',
@@ -73,6 +83,15 @@ const Labels = (function () {
     if (kind === 'test') return t('test');
     if (kind === 'practice') return t('practice');
     if (kind === 'game') return t('game');
+    if (kind === 'work') return t('work');
+    return t('other');
+  }
+
+  function eventName(type) {
+    if (type === 'practice') return t('practice');
+    if (type === 'game') return t('game');
+    if (type === 'work') return t('work');
+    if (type === 'other') return college() ? t('classItem') : 'Event';
     return t('other');
   }
 
@@ -90,5 +109,5 @@ const Labels = (function () {
     return days + ' days';
   }
 
-  return { level: level, college: college, t: t, kindName: kindName, countdown: countdown, dayCount: dayCount };
+  return { level: level, college: college, t: t, kindName: kindName, eventName: eventName, countdown: countdown, dayCount: dayCount };
 })();

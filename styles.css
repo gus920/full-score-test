@@ -260,6 +260,7 @@ button.row { font-weight: inherit; }
 }
 .row.event.game .event-icon { background: #FFE6CF; color: #B25A00; }
 .row.event.other .event-icon { background: #E8EEF7; color: var(--navy); }
+.row.event.work .event-icon { background: #E4F4EA; color: #1F7A45; }
 
 /* Week */
 .week-head { display: flex; align-items: center; gap: 10px; }
@@ -376,6 +377,7 @@ textarea.input { resize: vertical; min-height: 88px; }
 }
 .chip.on { background: var(--blue); color: var(--white); border-color: var(--blue); }
 .segmented { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: #E3EAF4; padding: 4px; border-radius: 14px; }
+.segmented.six { grid-template-columns: repeat(3, 1fr); }
 .study-tabs { grid-template-columns: repeat(4, 1fr) !important; margin: 12px 0; }
 .seg { min-height: 48px; border: 0; border-radius: 10px; background: transparent; font-weight: 800; color: var(--muted); font-size: 15px; padding: 0 2px; }
 .seg.on { background: var(--navy); color: var(--white); }
