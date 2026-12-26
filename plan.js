@@ -227,7 +227,7 @@ const Plan = (function () {
           { id: uid(), type: 'other', title: 'Chemistry lecture', sport: '', date: mon, start: '09:30', end: '10:45', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: 'Science hall', sample: true },
           { id: uid(), type: 'other', title: 'History seminar', sport: '', date: Dates.add(mon, 1), start: '13:00', end: '14:15', repeat: true, days: [1, 3], skips: [], home: 'home', location: '', sample: true },
           { id: uid(), type: 'practice', title: 'Club soccer', sport: 'Soccer', date: mon, start: '18:00', end: '19:30', repeat: true, days: [1, 3], skips: [], home: 'home', location: 'Rec fields', sample: true },
-          { id: uid(), type: 'practice', title: 'Library shift', sport: '', date: Dates.add(mon, 4), start: '16:00', end: '19:00', repeat: false, days: [], skips: [], home: 'home', location: 'Campus library', sample: true },
+          { id: uid(), type: 'work', title: 'Library Work-Study', sport: '', date: Dates.add(mon, 4), start: '16:00', end: '19:00', repeat: true, days: [4], skips: [], home: 'home', location: 'Campus library', sample: true },
           { id: uid(), type: 'game', title: 'Game vs Riverside', sport: 'Soccer', date: Dates.add(mon, 5), start: '15:00', end: '17:00', repeat: false, days: [], skips: [], home: 'away', location: 'Riverside field', sample: true }
         ],
         tests: [{

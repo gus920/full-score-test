@@ -200,21 +200,144 @@ const Store = (function () {
     return offs.map(function (n) { return Dates.add(start, n); });
   }
 
+  function minutesOf(t) {
+    if (!Dates.validTime(t)) return -1;
+    return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  }
+
+  function timeOf(min) {
+    const n = Math.max(0, Math.min(24 * 60 - 1, Math.round(min)));
+    return Dates.pad(Math.floor(n / 60)) + ':' + Dates.pad(n % 60);
+  }
+
+  function spanOf(start, end) {
+    const a = minutesOf(start);
+    if (a < 0) return null;
+    let b = Dates.validTime(end) ? minutesOf(end) : a + 60;
+    if (b <= a) b = Math.min(24 * 60, a + 60);
+    return { start: a, end: b };
+  }
+
+  function spansOverlap(a, b) {
+    return !!(a && b && a.start < b.end && b.start < a.end);
+  }
+
+  function occursOnDay(e, day) {
+    if (!e || !Dates.valid(day)) return false;
+    if (e.repeat) {
+      return day >= e.date && e.days.indexOf(Dates.weekday(day)) >= 0 && e.skips.indexOf(day) < 0;
+    }
+    return e.date === day;
+  }
+
+  function eventDays(ev, horizon) {
+    if (!ev || !Dates.valid(ev.date)) return [];
+    if (!ev.repeat) return [ev.date];
+    const days = [];
+    const span = horizon || 56;
+    for (let i = 0; i < span; i++) {
+      const d = Dates.add(ev.date, i);
+      if (occursOnDay(ev, d)) days.push(d);
+    }
+    return days;
+  }
+
+  function busyBlocksOn(day, exceptEventId, extraSessions) {
+    const busy = [];
+    if (!data || !Dates.valid(day)) return busy;
+    data.events.forEach(function (e) {
+      if (exceptEventId && e.id === exceptEventId) return;
+      if (!occursOnDay(e, day) || !e.start) return;
+      const span = spanOf(e.start, e.end);
+      if (span) busy.push({ start: span.start, end: span.end, title: e.title, type: e.type, id: e.id });
+    });
+    (data.tests || []).forEach(function (t) {
+      if (t.done) return;
+      (t.sessions || []).forEach(function (s) {
+        if (s.date !== day || !s.start) return;
+        const span = spanOf(s.start, s.end);
+        if (span) busy.push({ start: span.start, end: span.end, title: s.title + ': ' + t.title, type: 'session', id: s.id });
+      });
+    });
+    (extraSessions || []).forEach(function (s) {
+      if (!s || s.date !== day || !s.start) return;
+      const span = spanOf(s.start, s.end);
+      if (span) busy.push({ start: span.start, end: span.end, title: s.title, type: 'session', id: s.id });
+    });
+    busy.sort(function (a, b) { return a.start - b.start; });
+    return busy;
+  }
+
+  function freeStudySlot(day, duration, extraSessions) {
+    const need = duration || 45;
+    const busy = busyBlocksOn(day, '', extraSessions);
+    let cursor = 8 * 60;
+    const dayEnd = 21 * 60;
+    for (let i = 0; i < busy.length; i++) {
+      if (cursor + need <= busy[i].start && cursor + need <= dayEnd) {
+        return { start: timeOf(cursor), end: timeOf(cursor + need) };
+      }
+      if (busy[i].end > cursor) cursor = busy[i].end;
+    }
+    if (cursor + need <= dayEnd) return { start: timeOf(cursor), end: timeOf(cursor + need) };
+    return null;
+  }
+
+  function collegeLevel() {
+    return !!(data && data.profile && data.profile.level === 'college');
+  }
+
+  function eventConflict(ev) {
+    const clean = cleanEvent(ev);
+    if (!clean || !clean.start) return '';
+    const mine = spanOf(clean.start, clean.end);
+    const days = eventDays(clean, 56);
+    for (let i = 0; i < days.length; i++) {
+      const busy = busyBlocksOn(days[i], clean.id);
+      for (let j = 0; j < busy.length; j++) {
+        if (!spansOverlap(mine, busy[j])) continue;
+        const other = busy[j];
+        const hitsWork = clean.type === 'work' || other.type === 'work';
+        const hitsStudy = other.type === 'session';
+        const hitsCollegeClass = collegeLevel() && (clean.type === 'other' || other.type === 'other') && (clean.type === 'work' || other.type === 'work' || hitsStudy);
+        if (hitsWork || hitsStudy || hitsCollegeClass) {
+          return 'That time overlaps ' + other.title + '. Classes, study blocks, and Work-Study / Job shifts cannot share the same time.';
+        }
+      }
+    }
+    return '';
+  }
+
   function buildSessions(testDate, from, previous) {
     const dates = sessionDates(from, testDate);
     const prev = Array.isArray(previous) ? previous : [];
+    const placed = [];
     return SESSION_STEPS.map(function (meta, i) {
       const old = prev.filter(function (s) { return s && s.step === meta.step; })[0];
       const done = !!(old && old.done);
-      return {
+      const sameDay = !!(old && old.date === dates[i]);
+      let start = sameDay && Dates.validTime(old.start) ? old.start : '';
+      let end = start && Dates.validTime(old.end) && old.end > start ? old.end : '';
+      if (!start) {
+        const slot = freeStudySlot(dates[i], 45, placed);
+        if (slot) {
+          start = slot.start;
+          end = slot.end;
+        }
+      }
+      const row = {
         id: old && cleanId(old.id) ? old.id : uid(),
         step: meta.step,
         kind: meta.kind,
         title: meta.title,
         date: dates[i],
+        start: start,
+        end: end,
         done: done,
         doneOn: done && Dates.valid(old.doneOn) ? old.doneOn : (done ? Dates.today() : '')
       };
+      if (row.start && row.end) placed.push(row);
+      return row;
     });
   }
 
@@ -242,7 +365,7 @@ const Store = (function () {
     const date = own(e, 'date');
     if (!title || !Dates.valid(date)) return null;
     const typeIn = own(e, 'type');
-    const type = typeIn === 'practice' || typeIn === 'game' ? typeIn : 'other';
+    const type = typeIn === 'practice' || typeIn === 'game' || typeIn === 'work' ? typeIn : 'other';
     const rawDays = own(e, 'days');
     const days = [];
     if (Array.isArray(rawDays)) {
@@ -287,12 +410,18 @@ const Store = (function () {
     if (!Dates.valid(date)) return null;
     const done = own(s, 'done') === true;
     const doneOn = own(s, 'doneOn');
+    const startIn = own(s, 'start');
+    const endIn = own(s, 'end');
+    const start = Dates.validTime(startIn) ? startIn : '';
+    const end = start && Dates.validTime(endIn) && endIn > start ? endIn : '';
     return {
       id: cleanId(own(s, 'id')) || uid(),
       step: step,
       kind: meta.kind,
       title: meta.title,
       date: date,
+      start: start,
+      end: end,
       done: done,
       doneOn: done && Dates.valid(doneOn) ? doneOn : ''
     };
@@ -799,6 +928,7 @@ const Store = (function () {
       tests: (d.tests || []).length,
       practices: d.events.filter(function (e) { return e.type === 'practice'; }).length,
       games: d.events.filter(function (e) { return e.type === 'game'; }).length,
+      work: d.events.filter(function (e) { return e.type === 'work'; }).length,
       other: d.events.filter(function (e) { return e.type === 'other'; }).length,
       cases: d.cases.length,
       reviews: Object.keys(d.reviews).length,
@@ -913,6 +1043,8 @@ const Store = (function () {
     SESSION_STEPS: SESSION_STEPS,
     sessionDates: sessionDates,
     buildSessions: buildSessions,
+    eventConflict: eventConflict,
+    freeStudySlot: freeStudySlot,
     setCalendar(value) {
       data.profile.calendar = value === 'apple' ? 'apple' : 'google';
       save();
@@ -1207,10 +1339,7 @@ const Store = (function () {
 
     /* queries */
     occursOn(e, day) {
-      if (e.repeat) {
-        return day >= e.date && e.days.indexOf(Dates.weekday(day)) >= 0 && e.skips.indexOf(day) < 0;
-      }
-      return e.date === day;
+      return occursOnDay(e, day);
     },
     eventsOn(day) {
       return data.events.filter(function (e) { return Store.occursOn(e, day); }).sort(function (a, b) {

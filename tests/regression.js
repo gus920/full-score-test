@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v19::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v19::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v19::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v20::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v20::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v20::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.4');
+eq('app version', APP_VERSION, '1.4.5');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -300,8 +300,10 @@ eq('app version', APP_VERSION, '1.4.4');
   check('college sample has an exam', sample.tests[0].title.indexOf('midterm') >= 0);
   check('college sample keeps practice', sample.events.some(function (e) { return e.type === 'practice'; }));
   check('college sample keeps a game', sample.events.some(function (e) { return e.type === 'game'; }));
+  check('college sample has a Work-Study / Job shift', sample.events.some(function (e) { return e.type === 'work' && /Work-Study/.test(e.title); }));
   eq('college still labels Practice', (Store.setLevel('college'), Labels.t('practice')), 'Practice');
   eq('college still labels Game', Labels.t('game'), 'Game');
+  eq('college labels Work-Study / Job', Labels.t('work'), 'Work-Study / Job');
   Store.setLevel('high');
   const ready = Plan.readiness('chem-gas-laws', 6, 4);
   check('readiness is a percent', ready.pct >= 0 && ready.pct <= 100);
@@ -428,6 +430,66 @@ eq('app version', APP_VERSION, '1.4.4');
   check('terms mention third-party licenses', LEGAL_PAGES.terms.sections.map(function (s) { return s.p.join(' '); }).join(' ').indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
   check('openLicenses is available', typeof openLicenses === 'function');
   check('license files are in the service worker cache list', APP_FILES.indexOf('./THIRD-PARTY-NOTICES.txt') >= 0 && APP_FILES.indexOf('./LICENSE') >= 0);
+})();
+
+/* 22. College Work-Study / Job shifts, study blocks, conflicts, and calendar export. */
+(function () {
+  Store.eraseAll();
+  Store.setLevel('college');
+  Store.data.profile.welcomed = true;
+  const lecture = Store.saveEvent({
+    id: 'lec1', type: 'other', title: 'Chemistry lecture', sport: '', date: '2026-12-21',
+    start: '09:30', end: '10:45', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: 'Science hall'
+  });
+  check('college class saved', !!(lecture && lecture.type === 'other'));
+  const clash = Store.eventConflict({
+    id: 'job-clash', type: 'work', title: 'Library Work-Study', sport: '', date: '2026-12-21',
+    start: '10:00', end: '12:00', repeat: false, days: [], skips: [], home: 'home', location: 'Campus library'
+  });
+  check('work shift cannot overlap a class', typeof clash === 'string' && clash.indexOf('Work-Study / Job') >= 0);
+  const job = Store.saveEvent({
+    id: 'job1', type: 'work', title: 'Library Work-Study', sport: '', date: '2026-12-22',
+    start: '16:00', end: '19:00', repeat: true, days: [1, 4], skips: [], home: 'home', location: 'Campus library'
+  });
+  check('work shift saved as work', !!(job && job.type === 'work' && job.location === 'Campus library'));
+  const backup = Store.parseBackup(Store.exportJson());
+  check('backup keeps the Work-Study / Job shift', backup.ok && backup.data.events.some(function (e) { return e.id === 'job1' && e.type === 'work'; }));
+  const old = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 2,
+    profile: { name: 'Alex', sports: 'Club soccer', welcomed: true, level: 'college' },
+    tasks: [], events: [{ id: 'old1', type: 'practice', title: 'Library shift', date: '2026-12-22', start: '16:00', end: '19:00' }],
+    tests: [], cases: [], reviews: {}
+  }));
+  check('older backup without work type still restores', old.ok === true && old.data.events[0].type === 'practice');
+  const exam = Store.saveTest({
+    id: 'mid1', title: 'Chemistry midterm', subject: 'Chemistry', date: '2026-12-28', start: '10:00', notes: '', done: false, doneOn: ''
+  });
+  check('study plan still has 4 sessions', !!(exam && exam.sessions && exam.sessions.length === 4));
+  check('new study sessions get a time block', exam.sessions.every(function (s) { return !!(s.start && s.end); }));
+  check('study blocks stay off the Work-Study shift', exam.sessions.every(function (s) {
+    if (s.date !== '2026-12-22' && s.date !== '2026-12-25') return true;
+    return !(s.start < '19:00' && '16:00' < s.end);
+  }));
+  check('study blocks stay off class time', exam.sessions.every(function (s) {
+    const wd = Dates.weekday(s.date);
+    if (wd !== 0 && wd !== 2 && wd !== 4) return true;
+    return !(s.start < '10:45' && '09:30' < s.end);
+  }));
+  const weekIcs = Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z'));
+  check('week file includes the Work-Study shift', weekIcs.indexOf('SUMMARY:Library Work-Study') >= 0 && weekIcs.indexOf('Work-Study / Job') >= 0);
+  const jobLink = Cal.googleLink({ kind: 'event', day: '2026-12-22', every: false, event: job });
+  check('work google link is a template', isGoogleCalendarHref(jobLink) === true);
+  check('work google link names the shift', new URL(jobLink).searchParams.get('text') === 'Library Work-Study');
+  check('work google link marks Work-Study / Job', (new URL(jobLink).searchParams.get('details') || '').indexOf('Work-Study / Job') >= 0);
+  const timedSession = exam.sessions.filter(function (s) { return s.start; })[0];
+  if (timedSession) {
+    const sessionIcs = Cal.build({ kind: 'session', test: exam, session: timedSession }, 'm30', new Date('2026-12-22T12:00:00Z'));
+    check('timed study session export is not all day', sessionIcs.indexOf('DTSTART:' + timedSession.date.replace(/-/g, '') + 'T') >= 0);
+  }
+  const share = Share.build('week');
+  check('week summary labels Work-Study / Job', share.indexOf('Work-Study / Job') >= 0);
+  eq('ics import reads a work study shift', IcsImport.guessKind('Campus Work-Study shift', 'Library'), 'work');
+  Store.setLevel('high');
 })();
 
 if (__fails) {

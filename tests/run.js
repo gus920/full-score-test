@@ -126,7 +126,7 @@ extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
 extra('test build banner stays on the test site', indexHtml.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
-extra('service worker cache is v19', swSrc.indexOf('full-score-v19::') >= 0);
+extra('service worker cache is v20', swSrc.indexOf('full-score-v20::') >= 0);
 extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
 
 const calSrc = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
