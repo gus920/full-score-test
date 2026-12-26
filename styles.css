@@ -636,6 +636,9 @@ textarea.input { resize: vertical; min-height: 88px; }
 .schedule-links { margin-top: 14px; }
 .link-row { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .link-row .btn { width: 100%; }
+.link-host { margin: 0; font-size: 14px; color: var(--muted); word-break: break-all; }
+.link-http-warn { margin: 0; font-size: 14px; font-weight: 700; color: var(--warm-ink); }
+.license-text { white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.45; }
 
 [data-theme="forest"] {
   --navy: #0B3D2E;

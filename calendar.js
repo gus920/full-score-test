@@ -245,8 +245,10 @@ const Cal = (function () {
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     if (isIos()) {
       const dataUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
-      const win = window.open(dataUrl, '_blank');
-      if (!win) window.location.href = dataUrl;
+      const win = window.open(dataUrl, '_blank', 'noopener,noreferrer');
+      /* A home screen app can get stuck if this page navigates away to the calendar file. */
+      if (!win && !isStandalone()) window.location.href = dataUrl;
+      if (!win && isStandalone()) return 'ios-blocked';
       return 'ios-open';
     }
     const url = URL.createObjectURL(blob);
@@ -363,6 +365,7 @@ function openCalendarSheet(item) {
           onclick: function () {
             const mode = Cal.download(full, s.alert);
             if (mode === 'download') toast('Calendar file saved. Open it to add it to your calendar.');
+            else if (mode === 'ios-blocked') toast('This home screen app could not open the calendar file. Use Add to Google Calendar, or open Full Score in Safari and try again.');
             else if (home) toast('If Calendar did not open, use Add to Google Calendar, or try this in Safari.');
             else toast('If Calendar did not open, tap Add to Google Calendar.');
           }

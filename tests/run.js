@@ -53,7 +53,13 @@ const sandbox = {
   setTimeout: setTimeout,
   clearTimeout: clearTimeout,
   AbortController: AbortController,
-  location: { search: '', hostname: 'localhost', href: 'http://localhost/', protocol: 'http:' },
+  fetch: function () { return Promise.reject(new Error('offline')); },
+  caches: {
+    keys() { return Promise.resolve([]); },
+    delete() { return Promise.resolve(true); },
+    open() { return Promise.resolve({ match() { return Promise.resolve(null); }, put() { return Promise.resolve(); } }); }
+  },
+  location: { search: '', hostname: 'localhost', href: 'http://localhost/', pathname: '/', protocol: 'http:' },
   localStorage: storage,
   navigator: { userAgent: 'node', platform: 'Linux', maxTouchPoints: 0, onLine: true },
   isSecureContext: false,
@@ -97,3 +103,27 @@ try {
 }
 if (sandbox.__regressionFails) process.exit(1);
 console.log('regression: ' + sandbox.__regressionPassed + ' checks passed');
+
+const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+const notices = fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const swSrc = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+let extraFails = 0;
+function extra(name, cond) {
+  if (cond) return;
+  extraFails += 1;
+  console.error('FAIL ' + name);
+}
+extra('LICENSE reserves first-party rights', license.indexOf('Copyright (c) 2026 What-A-Rush Media LLC. All rights reserved.') >= 0);
+extra('LICENSE points at third-party notices', license.indexOf('THIRD-PARTY-NOTICES.txt') >= 0);
+extra('notices include Apache-2.0', notices.indexOf('Apache License') >= 0);
+extra('notices include MIT', notices.indexOf('MIT License') >= 0);
+extra('notices include Tesseract.js 5.1.1', notices.indexOf('Tesseract.js 5.1.1') >= 0);
+extra('notices include Leptonica', notices.indexOf('Leptonica') >= 0);
+extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
+extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
+extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
+extra('service worker cache is v17', swSrc.indexOf('full-score-v17::') >= 0);
+extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
+if (extraFails) process.exit(1);
+console.log('file checks passed');

@@ -5,7 +5,7 @@
 const LEGAL_UPDATED = 'December 26, 2026';
 
 function antiScamLine() {
-  return APP_SHORT_NAME + ' never asks for your password, payment, or personal info. The only official site is gusexperience.org.';
+  return APP_SHORT_NAME + ' never asks for your password or payment. The optional name field stays on this phone. The only official site is gusexperience.org.';
 }
 
 const LEGAL_PAGES = {
@@ -16,7 +16,8 @@ const LEGAL_PAGES = {
         'What-A-Rush Media LLC, doing business as The GUS Experience, makes ' + APP_NAME + '. You can reach us only through gusexperience.org.'
       ] },
       { h: 'What the app does with your information', p: [
-        'Everything you type stays on this phone. That means your name, sport, student level, theme, homework, tests, study plans, practices, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
+        'Everything you type stays on this phone unless you choose to share, copy, back up, or open a calendar or website link. That includes your name, sport, student level, theme, homework, tests, study plans, practices, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
+        'If you tap Share my week, copy a question, save a backup file, add an event to Google Calendar, or open a saved schedule link, that other app or website can receive what you chose to send. We never see it.',
         'We do not have accounts. We do not receive, collect, copy, store, sell, share or look at what you type.',
         'There are no ads, no analytics, no trackers and no cookies. No code, fonts or images load from other sites. The photo reader is open source code (Tesseract.js) that is stored with the app and runs on your phone.',
         'The app also keeps a copy of its own files on your phone so it can open with no internet.'
@@ -28,7 +29,7 @@ const LEGAL_PAGES = {
         'If you are under 18, please use the app with a parent or guardian\'s OK.'
       ] },
       { h: 'The name field', p: [
-        'Your name is optional. It stays on the phone. The app uses it to say hello on the Today screen, and, if you share your week, to put your first name on that summary.',
+        'Your name is optional. The app never asks for your password or payment. If you type a name or nickname, it stays on the phone. The app uses it to say hello on the Today screen, and, if you share your week, to put your first name on that summary.',
         'Tip: you can leave it blank or use a nickname.'
       ] },
       { h: 'Photos', p: [
@@ -48,7 +49,7 @@ const LEGAL_PAGES = {
         'The summary can include your first name if you typed one, plus dates, titles, whether homework is done, the sport, and times. It does not include homework notes, the location field, reviews, or Time Detective cases. Titles and sport names are included as you typed them, so leave private details out of those.'
       ] },
       { h: 'Make it my sport', p: [
-        'This stays off until someone turns it on in Settings, and the screen asks the student to say they are 13 or older. Those are checks on this phone. The app cannot verify a parent or an age.',
+        'This stays off until someone turns it on in Settings, and the screen asks the student to say they are 13 or older. Those are checks on this phone. The app cannot verify a parent or an age. Student level, including College, does not skip those checks.',
         'It writes a study question that you can copy. The app never sends it anywhere. It tries to remove common personal details, such as emails, phone numbers, street addresses, school numbers, and some names. It can miss some. Read the question before you copy it, and do not paste a raw schedule.',
         'If you paste it into an AI chatbot like ChatGPT or Gemini, that company gets what you paste. Those services have their own privacy policies, terms and age rules. Follow your school\'s rules about AI.'
       ] },
@@ -78,7 +79,7 @@ const LEGAL_PAGES = {
     title: 'Terms of Use',
     sections: [
       { h: 'What this app is', p: [
-        APP_NAME + ' is an educational planning tool from What-A-Rush Media LLC (The GUS Experience). It is free to use. There is no paywall, no ads and no in-app purchases.'
+        APP_NAME + ' is an educational planning tool from What-A-Rush Media LLC (The GUS Experience). It is free to use while we offer this test build and later releases. There is no paywall, no ads and no in-app purchases. We may change or stop offering the app, as described under Changes.'
       ] },
       { h: 'What it is not', p: [
         'It is not medical, mental health, therapy, diagnosis, training, nutrition, legal or professional advice. It is not tutoring.',
@@ -101,8 +102,9 @@ const LEGAL_PAGES = {
         'If you are under 18, you need a parent or guardian\'s OK to use the app.'
       ] },
       { h: 'Acceptable use', p: [
-        'Do not copy, resell, rebrand or reverse engineer the app. Do not misuse the brand. Do not try to break or attack the app.',
-        '© 2026 What-A-Rush Media LLC. The GUS Experience name and mascot are brand marks of What-A-Rush Media LLC. Content belongs to its owners. Files in the app are licensed for personal, household use only.'
+        'Do not copy, resell, rebrand or reverse engineer the first-party app. Do not misuse the brand. Do not try to break or attack the app.',
+        'Personal use and classroom or other educational use are allowed. Third-party open-source components listed in the Open source licenses screen and in THIRD-PARTY-NOTICES.txt stay under their own licenses. Those licenses control those components, even when this paragraph talks about the rest of the app.',
+        '© 2026 What-A-Rush Media LLC. All rights reserved in the first-party code, branding, mascot, and content. The GUS Experience name and mascot are brand marks of What-A-Rush Media LLC.'
       ] },
       { h: 'No warranty', p: [
         'THE APP IS PROVIDED AS IS AND AS AVAILABLE. WE MAKE NO WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, TO THE FULLEST EXTENT ALLOWED BY LAW. THAT INCLUDES ANY WARRANTY THAT THE APP WILL WORK WITHOUT ERRORS, WITHOUT INTERRUPTION OR FOR ANY PARTICULAR PURPOSE.'
@@ -135,7 +137,7 @@ const LEGAL_PAGES = {
         'Made by Coach Gus Kennedy and The GUS Experience™, an educational brand of What-A-Rush Media LLC.',
         'Full Score and The GUS Experience are trademarks of What-A-Rush Media LLC.',
         'Built with plain HTML, CSS and JavaScript. Nothing loads from other sites.',
-        'The photo reader uses Tesseract.js and Tesseract language data, open source under the Apache License 2.0. The license files are in the app folder vendor/ocr.',
+        'The photo reader uses Tesseract.js and other open source parts. Open Open source licenses in About or Settings to read the notices on this phone, even with no internet.',
         'Study guides are written for student practice and checked by Coach Gus. Flashcards, quizzes, and readiness scores stay on this phone.'
       ] }
     ]
@@ -164,7 +166,40 @@ function openLegalPage(key) {
           h('h2', null, sec.h),
           sec.p.map(function (text) { return h('p', null, legalText(key, i, text)); })));
       });
+      if (key === 'about') {
+        body.appendChild(h('button', {
+          class: 'btn btn-secondary', type: 'button',
+          onclick: function () { openLicenses(); }
+        }, 'Open source licenses'));
+      }
       body.appendChild(h('p', { class: 'legal-sec' }, officialLink('Visit gusexperience.org')));
+    }
+  });
+}
+
+/* Offline license view. The service worker caches THIRD-PARTY-NOTICES.txt with the app. */
+function openLicenses() {
+  openSheet({
+    title: 'Open source licenses',
+    page: true,
+    docTitle: 'Open source licenses | ' + APP_NAME,
+    build: function (body) {
+      const status = h('p', { class: 'sheet-text' }, 'Loading the license notices saved with this app.');
+      const pre = h('pre', { class: 'license-text', tabindex: '0' });
+      body.appendChild(status);
+      body.appendChild(pre);
+      const show = function (text) {
+        status.textContent = 'These notices cover the open source parts bundled with Full Score. First-party code stays under the Full Score LICENSE.';
+        pre.textContent = text;
+      };
+      const fail = function () {
+        status.textContent = 'Could not load the license notices. Open THIRD-PARTY-NOTICES.txt from the app folder if you need a copy.';
+      };
+      if (typeof fetch !== 'function') { fail(); return; }
+      fetch('./THIRD-PARTY-NOTICES.txt', { cache: 'force-cache' }).then(function (res) {
+        if (!res || !res.ok) throw new Error('missing');
+        return res.text();
+      }).then(show, fail);
     }
   });
 }
@@ -185,6 +220,10 @@ function openLegalMenu() {
     build: function (body) {
       body.appendChild(h('p', { class: 'scam-line' }, antiScamLine()));
       body.appendChild(h('div', { class: 'list' }, legalButtons()));
+      body.appendChild(h('button', {
+        class: 'btn btn-secondary', type: 'button',
+        onclick: function () { openLicenses(); }
+      }, 'Open source licenses'));
     }
   });
 }

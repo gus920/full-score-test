@@ -297,7 +297,7 @@ function drawWeekImage() {
   ctx.fillStyle = '#C9D8F0';
   ctx.font = '26px sans-serif';
   ctx.fillText('Full Score by The GUS Experience', 72, 1840);
-  ctx.fillText('Stays on this phone. Free forever.', 72, 1884);
+  ctx.fillText('Stays on this phone unless you share it.', 72, 1884);
   return canvas;
 }
 

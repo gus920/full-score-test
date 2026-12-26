@@ -16,15 +16,25 @@ function stopTimer() {
   if (UI.focusTimerId) { clearInterval(UI.focusTimerId); UI.focusTimerId = null; }
 }
 
-/* Drops drafts that belong to the previous dataset. Call after erase or a saved restore. */
-function resetPlannerUi() {
+/* Drops drafts that belong to the previous dataset. Call after erase or a saved restore.
+   Incoming cross-tab updates pass { fromRemote: true } so this tab never writes back. */
+function resetPlannerUi(opts) {
+  const fromRemote = !!(opts && opts.fromRemote);
   stopTimer();
   UI.weekStart = null;
   UI.selDay = null;
   UI.det = { mode: 'home' };
   UI.reviewDraft = null;
   UI.reviewKey = '';
-  if (typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
+  if (!fromRemote && typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
+}
+
+/* Load another tab's plan without writing localStorage. Used by storage events and tests. */
+function applyRemotePlanUpdate() {
+  if (typeof Store === 'undefined' || !Store.pullExternal) return false;
+  const changed = Store.pullExternal();
+  if (changed) resetPlannerUi({ fromRemote: true });
+  return changed;
 }
 
 /* Subject names are student text, so the map cannot use Object's built-in keys. */

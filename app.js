@@ -111,8 +111,7 @@ function showStorageBanner() {
 
 function reloadFromOtherTab() {
   closeAllSheets();
-  const changed = Store.pullExternal();
-  if (changed) resetPlannerUi();
+  const changed = applyRemotePlanUpdate();
   if (!changed && Store.hasConflict()) {
     showStorageBanner();
     toast('Could not load the other tab. Your latest change here is still on this screen.');
@@ -164,8 +163,8 @@ function renderWelcome(root) {
     box.appendChild(h('img', { class: 'welcome-mascot', src: './assets/mascot-512.png', alt: 'The GUS Experience mascot' }));
     box.appendChild(h('h2', null, 'Welcome to ' + APP_NAME_TM + '.'));
     box.appendChild(h('p', { class: 'tagline' }, APP_TAGLINE));
-    box.appendChild(h('p', { class: 'trust-line' }, 'Free forever. No account. No ads. Photos stay on your phone.'));
-    box.appendChild(h('p', { class: 'privacy-line' }, 'Everything stays on this phone.'));
+    box.appendChild(h('p', { class: 'trust-line' }, 'Free to use. No account. No ads. Photos stay on your phone.'));
+    box.appendChild(h('p', { class: 'privacy-line' }, 'Plans stay on this phone unless you share, copy, back up, or open a calendar or website link.'));
     box.appendChild(h('p', { class: 'scam-line' }, antiScamLine()));
     box.appendChild(chipGroup('I am in', [
       chip('Middle School', level === 'middle', function () { level = 'middle'; draw(); }, 'lv-middle'),
@@ -177,7 +176,7 @@ function renderWelcome(root) {
       'Stays on this phone. You can leave it blank or use a nickname.'));
     box.appendChild(field(level === 'college' ? 'Team, club, or job (optional)' : 'Your sport or sports (optional)',
       h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', value: sports, oninput: function (e) { sports = e.target.value; } })));
-    if (level !== 'college') box.appendChild(h('p', { class: 'small-note' }, Labels.t('underAge')));
+    box.appendChild(h('p', { class: 'small-note' }, Labels.t('underAge')));
     box.appendChild(h('button', {
       class: 'btn btn-primary', type: 'button', 'data-k': 'try-sample',
       onclick: function () { finishWelcome(name, sports, level, true); }
@@ -248,22 +247,23 @@ function start() {
     if (document.hidden) return;
     if (!Store.memoryOnly() && !Store.hasConflict()) {
       if (!typingNow() && !document.querySelector('.backdrop')) {
-        if (Store.pullExternal()) resetPlannerUi();
+        if (applyRemotePlanUpdate()) App.refresh(true);
       } else if (Store.remoteNewer()) Store.markStale();
     }
     if (Store.data.profile.welcomed) App.refresh();
-    else showStorageBanner();
+    else App.refresh(true);
   });
   window.addEventListener('storage', function (e) {
-    if (!e || e.key !== Store.storageKey()) return;
+    const keys = Store.storageKeys ? Store.storageKeys() : [Store.storageKey()];
+    if (!e || keys.indexOf(e.key) < 0) return;
     if (Store.memoryOnly() || Store.hasConflict()) {
       showStorageBanner();
       return;
     }
-    if (!typingNow() && !document.querySelector('.backdrop') && Store.pullExternal()) {
-      resetPlannerUi();
-      if (Store.data.profile.welcomed) App.refresh();
-      toast('Updated from your other tab.');
+    if (!typingNow() && !document.querySelector('.backdrop') && applyRemotePlanUpdate()) {
+      closeAllSheets();
+      App.refresh(true);
+      toast(Store.data.profile.welcomed ? 'Updated from your other tab.' : 'This plan was erased in another tab.');
       return;
     }
     Store.markStale();

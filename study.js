@@ -482,7 +482,6 @@ const SportPrompt = (function () {
   }
 
   function allowed() {
-    if (Labels.college()) return true;
     return !!(Store.data && Store.data.flags.sportPrompts && Store.data.flags.age13);
   }
 
@@ -498,14 +497,10 @@ function removedText(removed) {
 function sportPromptCard() {
   const f = Store.data.flags;
   const card = h('section', { class: 'card sport-card' }, h('h2', { class: 'card-title' }, Labels.t('sportPrompt')));
-  if (Labels.college()) {
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style. Full Score never sends it.'));
-    card.appendChild(h('div', { class: 'btn-row' },
-      h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { openSportPrompt(''); } }, icon('spark', 22), Labels.t('sportPrompt'))));
-    return card;
-  }
   if (!f.sportPrompts) {
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music. This is for ages 13 and up.'));
+    card.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
+      ? 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style. This is for ages 13 and up.'
+      : 'Turn any topic into a question for your own AI helper, explained with your sport or music. This is for ages 13 and up.'));
     card.appendChild(h('p', { class: 'sheet-text muted' }, 'A parent or guardian can turn this on in Settings.'));
     return card;
   }
@@ -520,7 +515,9 @@ function sportPromptCard() {
         openSportPrompt('');
       }
     }, 'Continue');
-    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music.'));
+    card.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
+      ? 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style.'
+      : 'Turn any topic into a question for your own AI helper, explained with your sport or music.'));
     card.appendChild(h('p', { class: 'small-note' }, 'The box below is your own check. This app cannot tell how old you are.'));
     card.appendChild(h('label', { class: 'switch-line' },
       h('input', { type: 'checkbox', class: 'box', onchange: function (e) { checked = e.target.checked; } }),
