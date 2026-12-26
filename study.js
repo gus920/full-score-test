@@ -59,7 +59,7 @@ const Guides = (function () {
       subject: s(own(raw, 'subject'), 60),
       title: s(own(raw, 'title'), CAP.title),
       level: s(own(raw, 'level'), 60),
-      sample: own(raw, 'status') !== 'reviewed',
+      sample: own(raw, 'status') === 'sample',
       note: s(own(raw, 'note'), 300),
       versions: versions
     };
@@ -142,7 +142,7 @@ function renderStudy(root) {
       if (el) el.focus();
     }
   };
-  root.appendChild(h('p', { class: 'block-note study-intro' }, 'Pick your thing. Study guides and practice explain it your way.'));
+  root.appendChild(h('p', { class: 'block-note study-intro' }, 'Pick your thing. Open a guide to read, flip cards, take a quiz, and clear mistakes.'));
   root.appendChild(thingPicker(redraw));
 
   const listBox = h('div', { class: 'list' });
@@ -166,13 +166,17 @@ function renderStudy(root) {
     if (!StudyUI.guides) { listBox.appendChild(h('p', { class: 'block-note' }, 'Loading guides...')); return; }
     if (!StudyUI.guides.length) { listBox.appendChild(h('p', { class: 'block-note' }, 'No guides yet. Coach Gus is adding them.')); return; }
     StudyUI.guides.forEach(function (g) {
+      const cards = Plan.cardsFromGuide(g, versionFor(g, Store.data.profile.thing));
+      const quiz = Plan.quizFromGuide(g, versionFor(g, Store.data.profile.thing));
+      const ready = Plan.readiness(g.id, cards.length, quiz.length);
       listBox.appendChild(h('button', { class: 'row event', type: 'button', 'data-guide': g.id, onclick: function () { openGuide(g); } },
         h('span', { class: 'event-icon' }, icon('book', 26)),
         h('span', { class: 'row-main-static' },
           h('span', { class: 'row-title' }, g.title),
           h('span', { class: 'row-sub' },
             g.subject ? h('span', { class: 'tag blue' }, g.subject) : null,
-            g.sample ? h('span', { class: 'tag warm' }, 'Sample') : null))));
+            g.level ? h('span', { class: 'tag' }, g.level) : null,
+            h('span', { class: 'tag good' }, ready.pct + '% ready')))));
     });
   }
   function loadGuides() {
@@ -194,7 +198,8 @@ function renderStudy(root) {
 
 function openGuide(guide) {
   const thing = Store.data.profile.thing;
-  const s = { version: versionFor(guide, thing) };
+  const s = { version: versionFor(guide, thing), tab: 'read', card: 0, flipped: false, quiz: 0, picked: '', revealed: false, quizScore: 0 };
+  Store.saveGuideProgress(guide.id, { read: true });
   openSheet({
     title: guide.title,
     page: true,
@@ -202,18 +207,48 @@ function openGuide(guide) {
     build: function (body) {
       const box = h('div');
       body.appendChild(box);
+      function progressNow() {
+        const cards = Plan.cardsFromGuide(guide, s.version);
+        const quiz = Plan.quizFromGuide(guide, s.version);
+        return Plan.readiness(guide.id, cards.length, quiz.length);
+      }
       function draw(focusKey) {
         clear(box);
         const v = guide.versions[s.version];
+        const ready = progressNow();
         box.appendChild(h('div', { class: 'chips static' },
           guide.subject ? h('span', { class: 'tag blue' }, guide.subject) : null,
-          guide.level ? h('span', { class: 'tag' }, guide.level) : null));
-        if (guide.sample) {
-          box.appendChild(h('p', { class: 'sample-banner', role: 'note' }, h('strong', null, 'Sample guide. '), guide.note || 'Coach Gus is still checking this one.'));
-        }
+          guide.level ? h('span', { class: 'tag' }, guide.level) : null,
+          h('span', { class: 'tag good' }, ready.pct + '% ready')));
+        box.appendChild(h('div', { class: 'ready-bar', 'aria-label': 'Study progress' },
+          ['1 Read', '2 Cards', '3 Quiz', '4 Clear'].map(function (label, i) {
+            return h('span', { class: 'ready-step' + (ready.steps[i] ? ' on' : '') }, label);
+          })));
+        box.appendChild(h('div', { class: 'meter' }, h('div', { class: 'meter-fill', style: null })));
+        const fill = box.querySelector('.meter-fill');
+        if (fill) fill.style.width = ready.pct + '%';
         box.appendChild(chipGroup('Explain it with', Guides.VERSIONS.filter(function (k) { return guide.versions[k]; }).map(function (k) {
-          return chip(VERSION_NAMES[k], s.version === k, function () { s.version = k; draw('v-' + k); }, 'v-' + k);
+          return chip(VERSION_NAMES[k], s.version === k, function () { s.version = k; s.card = 0; s.quiz = 0; draw('v-' + k); }, 'v-' + k);
         })));
+        box.appendChild(h('div', { class: 'segmented study-tabs', role: 'group', 'aria-label': 'Study tools' }, [
+          ['read', 'Read'], ['cards', 'Cards'], ['quiz', 'Quiz'], ['mistakes', 'Mistakes']
+        ].map(function (k) {
+          return h('button', {
+            class: 'seg' + (s.tab === k[0] ? ' on' : ''), type: 'button', 'data-k': 'st-' + k[0],
+            onclick: function () { s.tab = k[0]; draw('st-' + k[0]); }
+          }, k[1]);
+        })));
+        if (s.tab === 'read') drawRead(v);
+        else if (s.tab === 'cards') drawCards();
+        else if (s.tab === 'quiz') drawQuiz();
+        else drawMistakes();
+        box.appendChild(h('p', { class: 'small-note' }, 'Check your class notes too. Your teacher’s way is the one on the test.'));
+        if (focusKey) {
+          const el = box.querySelector('[data-k="' + focusKey + '"]');
+          if (el) el.focus();
+        }
+      }
+      function drawRead(v) {
         if (v.intro) box.appendChild(h('p', { class: 'guide-intro' }, v.intro));
         v.sections.forEach(function (sec, i) {
           box.appendChild(h('section', { class: 'card guide-sec' },
@@ -230,11 +265,122 @@ function openGuide(guide) {
                 h('details', null, h('summary', null, 'Show the answer'), h('p', { class: 'sheet-text' }, t.a)));
             })));
         }
-        box.appendChild(h('p', { class: 'small-note' }, 'Check your class notes too. Your teacher’s way is the one on the test.'));
-        if (focusKey) {
-          const el = box.querySelector('[data-k="' + focusKey + '"]');
-          if (el) el.focus();
+      }
+      function drawCards() {
+        const cards = Plan.cardsFromGuide(guide, s.version);
+        if (!cards.length) { box.appendChild(h('p', { class: 'sheet-text' }, 'No flashcards for this guide yet.')); return; }
+        if (s.card >= cards.length) s.card = 0;
+        const card = cards[s.card];
+        const prog = Store.guideProgress(guide.id);
+        box.appendChild(h('p', { class: 'block-note' }, 'Card ' + (s.card + 1) + ' of ' + cards.length + '. Tap the card to flip it.'));
+        box.appendChild(h('button', {
+          class: 'flashcard' + (s.flipped ? ' flipped' : ''), type: 'button',
+          onclick: function () { s.flipped = !s.flipped; draw(); }
+        }, h('span', { class: 'flash-kicker' }, s.flipped ? 'Answer' : 'Term'), h('span', { class: 'flash-text' }, s.flipped ? card.back : card.front)));
+        box.appendChild(h('div', { class: 'btn-row' },
+          h('button', {
+            class: 'btn btn-primary', type: 'button',
+            onclick: function () {
+              const cardsMap = Object.assign({}, prog.cards);
+              cardsMap[card.id] = 'got';
+              const mistakes = (prog.mistakes || []).filter(function (m) { return m.id !== 'card:' + card.id; });
+              Store.saveGuideProgress(guide.id, { cards: cardsMap, mistakes: mistakes });
+              Store.markTonight('card:' + guide.id);
+              s.flipped = false;
+              s.card = (s.card + 1) % cards.length;
+              draw();
+            }
+          }, 'Got it'),
+          h('button', {
+            class: 'btn btn-secondary', type: 'button',
+            onclick: function () {
+              const cardsMap = Object.assign({}, prog.cards);
+              cardsMap[card.id] = 'learning';
+              const mistakes = (prog.mistakes || []).filter(function (m) { return m.id !== 'card:' + card.id; });
+              mistakes.push({ id: 'card:' + card.id, kind: 'card', prompt: card.front, answer: card.back });
+              Store.saveGuideProgress(guide.id, { cards: cardsMap, mistakes: mistakes });
+              s.flipped = false;
+              s.card = (s.card + 1) % cards.length;
+              draw();
+            }
+          }, 'Still learning')));
+      }
+      function drawQuiz() {
+        const quiz = Plan.quizFromGuide(guide, s.version);
+        if (!quiz.length) { box.appendChild(h('p', { class: 'sheet-text' }, 'No quiz questions for this guide yet.')); return; }
+        if (s.quiz >= quiz.length) {
+          const prog = Store.guideProgress(guide.id);
+          box.appendChild(h('section', { class: 'card' },
+            h('h2', { class: 'card-title' }, 'Quiz done'),
+            h('p', { class: 'big-stat' }, (prog.quizCorrect || 0) + ' of ' + (prog.quizTotal || quiz.length)),
+            h('p', { class: 'sheet-text' }, 'Missed questions are saved so you can redo just those.'),
+            h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { s.quiz = 0; s.picked = ''; s.revealed = false; s.quizScore = 0; draw(); } }, 'Try the quiz again')));
+          return;
         }
+        const q = quiz[s.quiz];
+        box.appendChild(h('p', { class: 'block-note' }, 'Question ' + (s.quiz + 1) + ' of ' + quiz.length));
+        box.appendChild(h('p', { class: 'guide-intro' }, q.q));
+        q.choices.forEach(function (choice, i) {
+          const picked = s.picked === choice;
+          let cls = 'quiz-choice';
+          if (s.revealed && choice === q.a) cls += ' good';
+          else if (s.revealed && picked && choice !== q.a) cls += ' bad';
+          box.appendChild(h('button', {
+            class: cls, type: 'button', 'data-k': 'qc-' + i,
+            onclick: function () {
+              if (s.revealed) return;
+              s.picked = choice;
+              s.revealed = true;
+              const ok = choice === q.a;
+              if (ok) s.quizScore += 1;
+              const prog = Store.guideProgress(guide.id);
+              let mistakes = (prog.mistakes || []).slice();
+              if (!ok) {
+                mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
+                mistakes.push({ id: 'quiz:' + q.id, kind: 'quiz', prompt: q.q, answer: q.a });
+              } else {
+                mistakes = mistakes.filter(function (m) { return m.id !== 'quiz:' + q.id; });
+              }
+              const last = s.quiz === quiz.length - 1;
+              Store.saveGuideProgress(guide.id, {
+                mistakes: mistakes,
+                quizCorrect: last ? s.quizScore : prog.quizCorrect,
+                quizTotal: last ? quiz.length : prog.quizTotal,
+                quizDone: last ? true : prog.quizDone
+              });
+              if (last) Store.markTonight('quiz:' + guide.id);
+              draw();
+            }
+          }, choice));
+        });
+        if (s.revealed) {
+          box.appendChild(h('p', { class: s.picked === q.a ? 'safe-note' : 'form-error' }, s.picked === q.a ? 'Yes. That is right.' : 'Not yet. The answer is: ' + q.a));
+          box.appendChild(h('button', {
+            class: 'btn btn-primary', type: 'button',
+            onclick: function () { s.quiz += 1; s.picked = ''; s.revealed = false; draw(); }
+          }, s.quiz === quiz.length - 1 ? 'See my score' : 'Next question'));
+        }
+      }
+      function drawMistakes() {
+        const prog = Store.guideProgress(guide.id);
+        const mistakes = prog.mistakes || [];
+        if (!mistakes.length) {
+          box.appendChild(h('p', { class: 'sheet-text' }, 'No saved mistakes. Nice. Cards marked Still learning and missed quiz questions show up here.'));
+          return;
+        }
+        mistakes.forEach(function (m) {
+          box.appendChild(h('section', { class: 'card' },
+            h('p', { class: 'sheet-text' }, m.prompt),
+            h('details', null, h('summary', null, 'Show the answer'), h('p', { class: 'sheet-text' }, m.answer)),
+            h('button', {
+              class: 'btn btn-secondary', type: 'button',
+              onclick: function () {
+                Store.saveGuideProgress(guide.id, { mistakes: mistakes.filter(function (x) { return x.id !== m.id; }) });
+                Store.markTonight('mistake:' + m.id);
+                draw();
+              }
+            }, 'I got this now')));
+        });
       }
       draw();
     }
@@ -336,6 +482,7 @@ const SportPrompt = (function () {
   }
 
   function allowed() {
+    if (Labels.college()) return true;
     return !!(Store.data && Store.data.flags.sportPrompts && Store.data.flags.age13);
   }
 
@@ -350,7 +497,13 @@ function removedText(removed) {
 
 function sportPromptCard() {
   const f = Store.data.flags;
-  const card = h('section', { class: 'card sport-card' }, h('h2', { class: 'card-title' }, 'Make it my sport'));
+  const card = h('section', { class: 'card sport-card' }, h('h2', { class: 'card-title' }, Labels.t('sportPrompt')));
+  if (Labels.college()) {
+    card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport, club, or style. Full Score never sends it.'));
+    card.appendChild(h('div', { class: 'btn-row' },
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { openSportPrompt(''); } }, icon('spark', 22), Labels.t('sportPrompt'))));
+    return card;
+  }
   if (!f.sportPrompts) {
     card.appendChild(h('p', { class: 'sheet-text' }, 'Turn any topic into a question for your own AI helper, explained with your sport or music. This is for ages 13 and up.'));
     card.appendChild(h('p', { class: 'sheet-text muted' }, 'A parent or guardian can turn this on in Settings.'));
@@ -394,11 +547,11 @@ function copyText(text, fallbackEl) {
 }
 
 function openSportPrompt(startText) {
-  if (!SportPrompt.allowed()) { toast('Make it my sport is turned off.'); return; }
+  if (!SportPrompt.allowed()) { toast(Labels.t('sportPrompt') + ' is turned off.'); return; }
   const p = Store.data.profile;
   const s = { topic: SportPrompt.scrub(startText || '').text, thing: p.thing || 'basketball', other: p.thingOther };
   openSheet({
-    title: 'Make it my sport',
+    title: Labels.t('sportPrompt'),
     page: true,
     docTitle: 'Make it my sport | ' + APP_NAME,
     build: function (body) {

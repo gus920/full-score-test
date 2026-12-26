@@ -47,6 +47,7 @@ const App = {
     const welcoming = !Store.data.profile.welcomed;
     app.classList.toggle('welcoming', welcoming);
 
+    applyTheme();
     if (welcoming) {
       renderWelcome(view);
       document.getElementById('title').textContent = APP_SHORT_NAME;
@@ -138,32 +139,60 @@ function tabTitle(id) {
   return tab ? tab.title : '';
 }
 
+function applyTheme() {
+  const theme = Store.themePref ? Store.themePref() : 'navy';
+  document.documentElement.setAttribute('data-theme', theme);
+  const colors = { navy: '#071D49', forest: '#0B3D2E', sunset: '#3B1F4A' };
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', colors[theme] || colors.navy);
+}
+
+function finishWelcome(name, sports, level, withSample) {
+  Store.setLevel(level);
+  Store.updateProfile(name, sports);
+  if (withSample) Store.loadSample(Plan.sampleWeek(level));
+  App.refresh(true);
+}
+
 function renderWelcome(root) {
   let name = '';
   let sports = '';
-  root.appendChild(h('section', { class: 'welcome' },
-    h('img', { class: 'welcome-mascot', src: './assets/mascot-512.png', alt: 'The GUS Experience mascot' }),
-    h('h2', null, 'Welcome to ' + APP_NAME_TM + '.'),
-    h('p', { class: 'tagline' }, APP_TAGLINE),
-    h('p', { class: 'credit-line' }, APP_CREDIT),
-    h('ul', { class: 'welcome-list' },
-      h('li', null, 'Put homework, practices, games and rehearsals in one place.'),
-      h('li', null, 'Guess how long things take, then clock it with Time Detective.'),
-      h('li', null, 'Look back each week. Keep one thing. Change one thing.')),
-    h('p', { class: 'privacy-line' }, 'Everything stays on this phone.'),
-    h('p', { class: 'test-note' }, 'This is a test build. It is not the official site. Tell Coach Gus what you think.'),
-    h('p', { class: 'scam-line' }, antiScamLine()),
-    field('What should I call you? (optional)',
-      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.name, autocomplete: 'off', oninput: function (e) { name = e.target.value; } }),
-      'Stays on this phone. You can leave it blank or use a nickname.'),
-    field('Your sport or sports (optional)',
-      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', oninput: function (e) { sports = e.target.value; } })),
-    h('p', { class: 'small-note' }, 'If you are under 18, use this app with a parent or guardian\'s OK.'),
-    h('button', {
-      class: 'btn btn-primary', type: 'button',
-      onclick: function () { Store.updateProfile(name, sports); App.refresh(true); }
-    }, 'Let’s go'),
-    h('button', { class: 'link-btn', type: 'button', onclick: openLegalMenu }, 'Privacy and Terms')));
+  let level = Store.levelPref();
+  const box = h('section', { class: 'welcome' });
+  function draw() {
+    clear(box);
+    box.appendChild(h('img', { class: 'welcome-mascot', src: './assets/mascot-512.png', alt: 'The GUS Experience mascot' }));
+    box.appendChild(h('h2', null, 'Welcome to ' + APP_NAME_TM + '.'));
+    box.appendChild(h('p', { class: 'tagline' }, APP_TAGLINE));
+    box.appendChild(h('p', { class: 'trust-line' }, 'Free forever. No account. No ads. Photos stay on your phone.'));
+    box.appendChild(h('p', { class: 'credit-line' }, APP_CREDIT));
+    box.appendChild(h('p', { class: 'privacy-line' }, 'Everything stays on this phone.'));
+    box.appendChild(h('p', { class: 'scam-line' }, antiScamLine()));
+    box.appendChild(chipGroup('I am in', [
+      chip('Middle School', level === 'middle', function () { level = 'middle'; draw(); }, 'lv-middle'),
+      chip('High School', level === 'high', function () { level = 'high'; draw(); }, 'lv-high'),
+      chip('College', level === 'college', function () { level = 'college'; draw(); }, 'lv-college')
+    ]));
+    box.appendChild(field('What should I call you? (optional)',
+      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.name, autocomplete: 'off', value: name, oninput: function (e) { name = e.target.value; } }),
+      'Stays on this phone. You can leave it blank or use a nickname.'));
+    box.appendChild(field(level === 'college' ? 'Team, club, or job (optional)' : 'Your sport or sports (optional)',
+      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', value: sports, oninput: function (e) { sports = e.target.value; } })));
+    if (level !== 'college') box.appendChild(h('p', { class: 'small-note' }, Labels.t('underAge')));
+    box.appendChild(h('button', {
+      class: 'btn btn-primary', type: 'button', 'data-k': 'try-sample',
+      onclick: function () { finishWelcome(name, sports, level, true); }
+    }, 'Try a sample week'));
+    box.appendChild(h('button', {
+      class: 'btn btn-secondary', type: 'button',
+      onclick: function () { finishWelcome(name, sports, level, false); }
+    }, 'Start my own week'));
+    box.appendChild(h('p', { class: 'small-note' }, 'A sample week shows classes, homework, a test with a study plan, and practice. You can clear it in one tap.'));
+    box.appendChild(h('p', { class: 'test-note' }, 'This is a test build. It is not the official site. Tell Coach Gus what you think.'));
+    box.appendChild(h('button', { class: 'link-btn', type: 'button', onclick: openLegalMenu }, 'Privacy and Terms'));
+  }
+  draw();
+  root.appendChild(box);
 }
 
 function buildChrome() {
@@ -209,6 +238,7 @@ function start() {
     else if (kind === 'conflict') showStorageBanner();
   });
   if (typeof Share !== 'undefined') Share.applyLang();
+  applyTheme();
   buildChrome();
 
   window.addEventListener('beforeinstallprompt', function (e) {

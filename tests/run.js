@@ -7,8 +7,8 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 const files = [
-  'names.js', 'store.js', 'ui.js', 'legal.js', 'forms.js', 'calendar.js',
-  'share.js', 'ocr.js', 'study.js', 'screens.js', 'sw.js', 'tests/regression.js'
+  'names.js', 'store.js', 'labels.js', 'ui.js', 'legal.js', 'plan.js', 'forms.js', 'calendar.js',
+  'share.js', 'schedule.js', 'ocr.js', 'study.js', 'screens.js', 'sw.js', 'tests/regression.js'
 ];
 
 function makeStorage() {

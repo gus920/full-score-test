@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "study-spaced",
+  "subject": "Study skills",
+  "title": "Spaced practice before a test",
+  "level": "Any grade",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "Cramming feels busy and fades fast. Short sessions spread across days help memory stick. Full Score's 4-session plan follows that idea.",
+      "sections": [
+        { "heading": "Learn first", "body": ["Session 1 is for understanding. Read the notes, say the idea in your own words, and mark what is still fuzzy.", "Do not start with a full practice test if the ideas are new."], "key": "Session 1: Learn. Understand the idea before you drill it." },
+        { "heading": "Practice, then fix", "body": ["Session 2 is practice without looking. Session 3 is for the misses only.", "A mistake list is more useful than rereading the whole chapter."], "key": "Practice closed notes. Then fix only what you missed." },
+        { "heading": "Final review", "body": ["The last session is a short mix: key terms, one or two problems, and a calm look at the plan for test day.", "Sleep is part of memory. An all-nighter usually costs more than it gives."], "key": "Final review is short and mixed. Protect sleep the night before." }
+      ],
+      "tryIt": [
+        { "q": "What is the first session for?", "a": "Learn. Understand the material before heavy practice." },
+        { "q": "After a practice set, what should you study next?", "a": "The mistakes. Redo what you missed until it is solid." },
+        { "q": "Why space sessions across days?", "a": "Memory sticks better when you come back after a gap, instead of one long cram." },
+        { "q": "What should the night before a test protect?", "a": "Sleep. A short final review beats an all-nighter." }
+      ]
+    }
+  }
+}

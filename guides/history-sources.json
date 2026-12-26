@@ -1,0 +1,26 @@
+{
+  "format": "full-score-guide-1",
+  "id": "history-sources",
+  "subject": "History",
+  "title": "Reading primary sources",
+  "level": "Middle school through college history",
+  "status": "reviewed",
+  "note": "Coach Gus checked this guide for student use.",
+  "updated": "2026-12-26",
+  "versions": {
+    "plain": {
+      "intro": "A primary source comes from the time you are studying. A textbook is usually a secondary source. The skill is asking who made it, why, and what it leaves out.",
+      "sections": [
+        { "heading": "Primary or secondary", "body": ["A letter, diary, law, photo, or speech from the time is primary. A later article that explains those sources is secondary.", "Both can be useful. They answer different questions."], "key": "Primary: from the time. Secondary: later explanation." },
+        { "heading": "Ask who and why", "body": ["Who created this? What did they want the reader to believe or do?", "A campaign poster and a private letter can describe the same event in very different ways."], "key": "Name the author, audience, and purpose before you trust the claim." },
+        { "heading": "What is missing", "body": ["Every source has a point of view. Ask whose voice is absent.", "Compare two sources before you write a conclusion."], "key": "Look for the missing voice, then compare a second source." }
+      ],
+      "tryIt": [
+        { "q": "Is a soldier's 1863 diary a primary or secondary source?", "a": "Primary. It was written at the time." },
+        { "q": "Is a 2020 textbook chapter about that war primary or secondary?", "a": "Secondary. It was written later to explain the past." },
+        { "q": "What three questions should you ask about a source?", "a": "Who made it, for whom, and why?" },
+        { "q": "Why compare two sources?", "a": "Each source has a point of view. A second source can confirm, challenge, or fill a gap." }
+      ]
+    }
+  }
+}

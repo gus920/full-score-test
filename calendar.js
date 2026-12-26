@@ -110,6 +110,25 @@ const Cal = (function () {
         exdates: []
       };
     }
+    if (item.kind === 'test') {
+      const t = item.test;
+      if (!t) return { uid: 'test-missing@full-score', title: 'Test', date: Dates.today(), allDay: true, details: 'From Full Score.', location: '', rrule: '', exdates: [] };
+      const timed = !!(t.start && Dates.validTime(t.start));
+      const span = timed ? timedEnd(t.date, t.start, '') : null;
+      return {
+        uid: 'test-' + t.id + '@full-score',
+        title: (Labels.college() ? 'Exam: ' : 'Test: ') + t.title,
+        date: t.date,
+        allDay: !timed,
+        start: timed ? t.start : '',
+        end: span ? span.time : '',
+        endDate: span ? span.date : '',
+        details: (t.subject ? t.subject + '. ' : '') + 'From Full Score.',
+        location: '',
+        rrule: '',
+        exdates: []
+      };
+    }
     const e = item.event;
     const every = item.every === true && e.repeat;
     const date = every ? firstRepeatDay(e.date, e.days) : item.day;
@@ -297,7 +316,7 @@ function calendarActionButtons(item) {
     }, icon('calendar', 22), 'Add to my calendar')];
   }
   const googleFirst = preferGoogleCalendar();
-  const g = googleCalendarLink({ kind: item.kind, task: item.task, event: item.event, day: item.day, every: item.every, primary: googleFirst });
+  const g = googleCalendarLink({ kind: item.kind, task: item.task, test: item.test, event: item.event, day: item.day, every: item.every, primary: googleFirst });
   const a = appleCalendarButton(item, !googleFirst);
   return googleFirst ? [g, a] : [a, g];
 }
