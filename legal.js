@@ -16,7 +16,7 @@ const LEGAL_PAGES = {
         'What-A-Rush Media LLC, doing business as The GUS Experience, makes ' + APP_NAME + '. You can reach us only through gusexperience.org.'
       ] },
       { h: 'What the app does with your information', p: [
-        'Everything you type stays on this phone unless you choose to share, copy, back up, or open a calendar or website link. That includes your name, sport, student level, theme, homework, tests, study plans, practices, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
+        'Everything you type stays on this phone unless you choose to share, copy, back up, or open a calendar or website link. That includes your name, sport, student level, theme, homework, tests, study plans, classes, tutoring, practices, clubs, Work-Study / Job shifts, games, notes, reviews, study-guide progress, streak, and Time Detective cases. The app saves them in the browser storage for this app.',
         'If you tap Share my week, copy a question, save a backup file, add an event to Google Calendar, upload a week calendar file, or open a saved schedule link, that other app or website can receive what you chose to send. We never see it.',
         'We do not have accounts. We do not receive, collect, copy, store, sell, share or look at what you type.',
         'There are no ads, no analytics, no trackers and no cookies. No code, fonts or images load from other sites. The photo reader is open source code (Tesseract.js) that is stored with the app and runs on your phone.',
@@ -41,7 +41,7 @@ const LEGAL_PAGES = {
       { h: 'Calendar files and Google Calendar', p: [
         'Add to my calendar opens Google Calendar with the event filled in, unless you pick Apple Calendar or another app in Settings. We never see it.',
         'The Google Calendar link is optional. If you tap it, Google can receive the title, the day, the start and end time, the subject, the sport, home or away, the location, a short note that it came from Full Score, and the weekly repeat if you add every week. If some days were skipped, those dates may be in the note. Google has its own privacy policy.',
-        'Upload week to Google Calendar saves a whole week .ics file on this phone. The file can include classes, practices, games, tests, homework due dates, and study sessions, with reminders. Google Calendar or Apple Calendar sees that file only if you pick it. If you open Google Calendar Import, Google has its own privacy policy. We never see the file.',
+        'Upload week to Google Calendar saves a whole week .ics file on this phone. The file can include classes, tutoring, practices, clubs, Work-Study / Job shifts, games, tests, homework due dates, and study sessions, with reminders. Google Calendar or Apple Calendar sees that file only if you pick it. If you open Google Calendar Import, Google has its own privacy policy. We never see the file.',
         'A copy already in your phone calendar does not change when you edit or delete the plan here. Change that copy in the calendar too.'
       ] },
       { h: 'Share my week with a parent', p: [

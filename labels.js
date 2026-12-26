@@ -42,17 +42,29 @@ const Labels = (function () {
     test: 'Exam / Test',
     testLong: 'Exam / Test',
     practice: 'Practice',
-    practiceLong: 'Practice, club, or shift',
+    practiceLong: 'Sports or practice',
     game: 'Game',
     other: 'Class / Lecture',
     classItem: 'Class / Lecture',
+    tutor: 'Tutoring',
+    tutorLong: 'Tutoring or tutor time',
+    club: 'Club',
+    clubLong: 'Club or organization',
+    job: 'Work-Study / Job',
+    jobLong: 'Work-Study / Job',
     assignmentQ: 'What is the assignment?',
     assignmentPh: 'History paper draft',
     testQ: 'What is the exam?',
     testPh: 'Chemistry midterm',
     practiceQ: 'Name',
-    practicePh: 'Club meeting',
-    sportQ: 'Team, club, or job (optional)',
+    practicePh: 'Basketball practice',
+    sportQ: 'Team or sport (optional)',
+    tutorQ: 'Tutor or subject',
+    tutorPh: 'Chemistry tutoring',
+    clubQ: 'Club or organization',
+    clubPh: 'Debate club',
+    jobQ: 'Workplace or role',
+    jobPh: 'Campus library desk',
     dueToday: 'Due today',
     dueWeek: 'Assignments due',
     coming: 'Coming up',
@@ -62,7 +74,7 @@ const Labels = (function () {
     sportPrompt: 'Make it my sport / style',
     underAge: 'If you are under 18, use this app with a parent or guardian\'s OK.',
     sampleName: 'Alex',
-    sampleSport: 'Club soccer'
+    sampleSport: 'Basketball'
   };
 
   function pack() { return college() ? COLLEGE : SCHOOL; }
@@ -73,7 +85,41 @@ const Labels = (function () {
     if (kind === 'test') return t('test');
     if (kind === 'practice') return t('practice');
     if (kind === 'game') return t('game');
+    if (kind === 'tutor') return college() ? t('tutor') : 'Tutoring';
+    if (kind === 'club') return college() ? t('club') : 'Club';
+    if (kind === 'job') return college() ? t('job') : 'Job';
     return t('other');
+  }
+
+  function eventName(type) {
+    if (type === 'practice') return college() ? t('practiceLong') : t('practice');
+    if (type === 'game') return t('game');
+    if (type === 'tutor') return college() ? t('tutorLong') : 'Tutoring';
+    if (type === 'club') return college() ? t('clubLong') : 'Club';
+    if (type === 'job') return college() ? t('jobLong') : 'Job';
+    return t('other');
+  }
+
+  function addKinds() {
+    if (college()) {
+      return [
+        ['homework', t('homework')],
+        ['test', t('test')],
+        ['other', t('other')],
+        ['tutor', t('tutor')],
+        ['practice', t('practice')],
+        ['club', t('club')],
+        ['job', t('job')],
+        ['game', t('game')]
+      ];
+    }
+    return [
+      ['homework', t('homework')],
+      ['test', t('test')],
+      ['practice', t('practice')],
+      ['game', t('game')],
+      ['other', t('other')]
+    ];
   }
 
   function countdown(days, testWord) {
@@ -90,5 +136,5 @@ const Labels = (function () {
     return days + ' days';
   }
 
-  return { level: level, college: college, t: t, kindName: kindName, countdown: countdown, dayCount: dayCount };
+  return { level: level, college: college, t: t, kindName: kindName, eventName: eventName, addKinds: addKinds, countdown: countdown, dayCount: dayCount };
 })();

@@ -167,20 +167,24 @@ const OCR = (function () {
   };
   const KINDS = [
     { kind: 'test', words: ['test', 'quiz', 'exam', 'midterm', 'final', 'examen', 'prueba'] },
+    { kind: 'job', words: ['workstudy', 'work study', 'shift', 'job'] },
+    { kind: 'tutor', words: ['tutor', 'tutoring', 'tutoria'] },
+    { kind: 'club', words: ['club', 'organization'] },
     { kind: 'homework', words: ['due', 'homework', 'hw', 'project', 'essay', 'worksheet', 'lab', 'report', 'assignment', 'reading', 'study', 'tarea', 'proyecto', 'ensayo escrito'] },
     { kind: 'game', words: ['game', 'vs', 'match', 'meet', 'tournament', 'scrimmage', 'invitational', 'partido', 'juego', 'torneo'] },
     { kind: 'practice', words: ['practice', 'rehearsal', 'lesson', 'training', 'workout', 'sectional', 'sectionals', 'practica', 'entrenamiento', 'ensayo'] },
-    { kind: 'other', words: ['concert', 'recital', 'performance', 'show', 'meeting', 'trip', 'concierto', 'reunion'] }
+    { kind: 'other', words: ['concert', 'recital', 'performance', 'show', 'meeting', 'trip', 'lecture', 'class', 'seminar', 'concierto', 'reunion'] }
   ];
 
   function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
   function kindOf(line) {
-    const words = plain(line).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/);
+    const flat = plain(line).replace(/[^a-z0-9]+/g, ' ');
+    const words = flat.split(/\s+/);
     for (let i = 0; i < KINDS.length; i++) {
       for (let j = 0; j < KINDS[i].words.length; j++) {
         const w = KINDS[i].words[j];
-        if (w.indexOf(' ') >= 0 ? plain(line).indexOf(w) >= 0 : words.indexOf(w) >= 0) return KINDS[i].kind;
+        if (w.indexOf(' ') >= 0 ? flat.indexOf(w) >= 0 : words.indexOf(w) >= 0) return KINDS[i].kind;
       }
     }
     return '';
@@ -395,13 +399,7 @@ const OCR = (function () {
 /* ---------- Screens: pick a photo, wait, confirm and edit, then save ---------- */
 
 function ocrKindNames() {
-  return [
-    ['homework', Labels.t('homework')],
-    ['test', Labels.t('test')],
-    ['practice', Labels.t('practice')],
-    ['game', Labels.t('game')],
-    ['other', Labels.t('other')]
-  ];
+  return Labels.addKinds();
 }
 
 function openScanSheet() {
@@ -506,7 +504,7 @@ function saveScanItems(items) {
       : it.kind === 'test'
         ? Store.saveTest({ id: Store.uid(), title: it.title, subject: '', date: it.date, start: it.start || '', notes: '', done: false, doneOn: '' })
         : Store.saveEvent({
-        id: Store.uid(), type: it.kind, title: it.title, sport: '', date: it.date,
+        id: Store.uid(), type: Store.EVENT_TYPES.indexOf(it.kind) >= 0 ? it.kind : 'other', title: it.title, sport: '', date: it.date,
         start: it.start, end: it.start ? it.end : '', repeat: false, days: [], skips: [], home: 'home', location: ''
       });
     if (ok) { it.saved = true; it.include = false; saved += 1; }

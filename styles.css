@@ -260,6 +260,12 @@ button.row { font-weight: inherit; }
 }
 .row.event.game .event-icon { background: #FFE6CF; color: #B25A00; }
 .row.event.other .event-icon { background: #E8EEF7; color: var(--navy); }
+.row.event.tutor .event-icon { background: #E4F4EA; color: #1F7A46; }
+.row.event.club .event-icon { background: #F3E8FF; color: #6B3FA0; }
+.row.event.job .event-icon { background: #FFF3D6; color: #8A5A00; }
+.hours-list { display: grid; gap: 8px; }
+.hours-row { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--navy); }
+.print-week { display: none; }
 
 /* Week */
 .week-head { display: flex; align-items: center; gap: 10px; }
@@ -669,4 +675,15 @@ textarea.input { resize: vertical; min-height: 88px; }
 @media (max-width: 420px) {
   .segmented { grid-template-columns: repeat(3, 1fr); }
   .study-tabs { grid-template-columns: repeat(4, 1fr); }
+}
+
+@media print {
+  body.printing-week .topbar,
+  body.printing-week .tabbar,
+  body.printing-week .app-footer,
+  body.printing-week .test-banner,
+  body.printing-week #view > *:not(.print-week) { display: none !important; }
+  body.printing-week .print-week { display: block !important; padding: 12px; }
+  body.printing-week .print-day { break-inside: avoid; margin: 0 0 12px; }
+  body.printing-week { background: #fff; }
 }

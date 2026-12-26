@@ -216,7 +216,7 @@ const Plan = (function () {
     if (college) {
       const examDate = Dates.add(day, 6);
       return {
-        profile: { name: 'Alex', sports: 'Club soccer', thing: 'soccer' },
+        profile: { name: 'Alex', sports: 'Basketball', thing: 'basketball' },
         tasks: [
           T('Chem lab report', 'Chemistry', 1, 60),
           T('History paper outline', 'History', 2, 45),
@@ -226,9 +226,11 @@ const Plan = (function () {
         events: [
           { id: uid(), type: 'other', title: 'Chemistry lecture', sport: '', date: mon, start: '09:30', end: '10:45', repeat: true, days: [0, 2, 4], skips: [], home: 'home', location: 'Science hall', sample: true },
           { id: uid(), type: 'other', title: 'History seminar', sport: '', date: Dates.add(mon, 1), start: '13:00', end: '14:15', repeat: true, days: [1, 3], skips: [], home: 'home', location: '', sample: true },
-          { id: uid(), type: 'practice', title: 'Club soccer', sport: 'Soccer', date: mon, start: '18:00', end: '19:30', repeat: true, days: [1, 3], skips: [], home: 'home', location: 'Rec fields', sample: true },
-          { id: uid(), type: 'practice', title: 'Library shift', sport: '', date: Dates.add(mon, 4), start: '16:00', end: '19:00', repeat: false, days: [], skips: [], home: 'home', location: 'Campus library', sample: true },
-          { id: uid(), type: 'game', title: 'Game vs Riverside', sport: 'Soccer', date: Dates.add(mon, 5), start: '15:00', end: '17:00', repeat: false, days: [], skips: [], home: 'away', location: 'Riverside field', sample: true }
+          { id: uid(), type: 'tutor', title: 'Chemistry tutoring', sport: 'Campus tutoring center', date: Dates.add(mon, 1), start: '15:00', end: '16:00', repeat: true, days: [1], skips: [], home: 'home', location: 'Library 204', sample: true },
+          { id: uid(), type: 'practice', title: 'Basketball practice', sport: 'Basketball', date: mon, start: '18:00', end: '19:30', repeat: true, days: [1, 3], skips: [], home: 'home', location: 'Campus gym', sample: true },
+          { id: uid(), type: 'club', title: 'Debate club', sport: 'Debate club', date: Dates.add(mon, 2), start: '17:00', end: '18:00', repeat: true, days: [2], skips: [], home: 'home', location: 'Student union', sample: true },
+          { id: uid(), type: 'job', title: 'Work-Study library shift', sport: 'Campus library', date: Dates.add(mon, 4), start: '12:00', end: '15:00', repeat: true, days: [4], skips: [], home: 'home', location: 'Campus library', sample: true },
+          { id: uid(), type: 'game', title: 'Game vs Riverside', sport: 'Basketball', date: Dates.add(mon, 5), start: '15:00', end: '17:00', repeat: false, days: [], skips: [], home: 'away', location: 'Riverside gym', sample: true }
         ],
         tests: [{
           id: uid(), title: 'Chemistry midterm', subject: 'Chemistry', date: examDate, start: '10:00', notes: 'Gas laws and stoichiometry.',

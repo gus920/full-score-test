@@ -94,6 +94,7 @@ function testRow(t, today) {
 
 function sessionRow(row, today) {
   const s = row.session;
+  const time = Dates.range(s.start, s.end);
   return h('div', { class: 'row task' + (s.done ? ' done' : '') },
     h('button', {
       class: 'check' + (s.done ? ' on' : ''), type: 'button',
@@ -109,23 +110,111 @@ function sessionRow(row, today) {
       h('span', { class: 'row-title' }, s.title + ': ' + row.test.title),
       h('span', { class: 'row-sub' },
         h('span', { class: 'tag blue' }, 'Study session'),
-        h('span', { class: 'tag' }, Dates.label(s.date, today)))));
+        h('span', { class: 'tag' }, time || Dates.label(s.date, today)))));
+}
+
+function eventIcon(type) {
+  if (type === 'practice') return 'ball';
+  if (type === 'game') return 'trophy';
+  if (type === 'tutor') return 'book';
+  if (type === 'club') return 'spark';
+  if (type === 'job') return 'clock';
+  return 'flag';
 }
 
 function eventRow(e, day) {
-  const name = e.type === 'practice' ? 'ball' : e.type === 'game' ? 'trophy' : 'flag';
   const time = Dates.range(e.start, e.end);
-  const bits = [];
+  const bits = [Labels.eventName(e.type)];
   if (e.sport) bits.push(e.sport);
   if (e.type === 'game') bits.push(e.home === 'home' ? 'Home' : 'Away');
-  if (e.location) bits.push(e.location);
+  if (e.location && e.location !== e.sport) bits.push(e.location);
   return h('button', { class: 'row event ' + e.type, type: 'button', onclick: function () { openEventSheet(e.id, day); } },
-    h('span', { class: 'event-icon' }, icon(name, 26)),
+    h('span', { class: 'event-icon' }, icon(eventIcon(e.type), 26)),
     h('span', { class: 'row-main-static' },
       h('span', { class: 'row-title' }, e.title),
       h('span', { class: 'row-sub' },
         h('span', { class: 'tag' }, time || 'Sometime today'),
         bits.length ? h('span', { class: 'tag' }, bits.join(', ')) : null)));
+}
+
+function hoursText(n) {
+  const rounded = Math.round(n * 10) / 10;
+  return (rounded === 1 ? '1 hour' : rounded + ' hours');
+}
+
+function weekHoursCard(start) {
+  const hours = Store.weekHours(start);
+  const rows = [];
+  if (Labels.college()) {
+    rows.push(['Classes', hours.classItem]);
+    rows.push(['Study blocks', hours.study]);
+    rows.push(['Tutoring', hours.tutor]);
+    rows.push(['Practice', hours.practice]);
+    rows.push(['Clubs', hours.club]);
+    rows.push(['Work-Study / Job', hours.job]);
+    if (hours.game) rows.push(['Games', hours.game]);
+  } else {
+    rows.push(['Practice', hours.practice]);
+    rows.push(['Games', hours.game]);
+    rows.push(['Study blocks', hours.study]);
+    if (hours.other) rows.push(['Other', hours.other]);
+  }
+  const shown = rows.filter(function (r) { return r[1] > 0; });
+  if (!shown.length) return null;
+  return h('section', { class: 'card hours-card' },
+    h('h2', { class: 'card-title' }, 'Hours this week'),
+    h('div', { class: 'hours-list' }, shown.map(function (r) {
+      return h('div', { class: 'hours-row' }, h('span', null, r[0]), h('strong', null, hoursText(r[1])));
+    })));
+}
+
+function printWeekView(start) {
+  const days = [];
+  for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
+  const box = h('section', { class: 'print-week', 'aria-hidden': 'true' },
+    h('h2', null, 'Full Score week of ' + Dates.short(start)),
+    h('p', null, 'Designed by GI, Gus Intelligence'));
+  days.forEach(function (d) {
+    const block = h('div', { class: 'print-day' }, h('h3', null, Dates.long(d)));
+    Store.testsOn(d).forEach(function (t) {
+      block.appendChild(h('p', null, (Labels.college() ? 'Exam: ' : 'Test: ') + t.title + (t.start ? ', ' + Dates.time(t.start) : '')));
+    });
+    Store.sessionsOn(d).forEach(function (row) {
+      const time = Dates.range(row.session.start, row.session.end);
+      block.appendChild(h('p', null, 'Study: ' + row.session.title + ': ' + row.test.title + (time ? ', ' + time : '')));
+    });
+    Store.eventsOn(d).forEach(function (e) {
+      const time = Dates.range(e.start, e.end);
+      block.appendChild(h('p', null, Labels.eventName(e.type) + ': ' + e.title + (time ? ', ' + time : '')));
+    });
+    Store.tasksDueOn(d).forEach(function (t) {
+      block.appendChild(h('p', null, (t.done ? 'Done: ' : 'Due: ') + t.title));
+    });
+    box.appendChild(block);
+  });
+  return box;
+}
+
+function printWeekButton() {
+  return h('button', {
+    class: 'btn btn-secondary', type: 'button', 'data-k': 'print-week',
+    onclick: function () {
+      document.body.classList.add('printing-week');
+      window.print();
+      setTimeout(function () { document.body.classList.remove('printing-week'); }, 300);
+    }
+  }, 'Print this week');
+}
+
+function collegeSetupCard() {
+  if (!Labels.college()) return null;
+  return h('section', { class: 'card college-setup' },
+    h('h2', { class: 'card-title' }, 'College week'),
+    h('p', { class: 'block-note' }, 'Add classes, tutoring, practice, clubs, and Work-Study / Job so your whole week stays in one place.'),
+    h('button', {
+      class: 'btn btn-secondary', type: 'button', 'data-k': 'college-setup',
+      onclick: function () { openCollegeSetupSheet(); }
+    }, 'Set up my college week'));
 }
 
 function section(title, note, kids, cls) {
@@ -296,6 +385,8 @@ function renderToday(root) {
 
   weekStrip(root);
   root.appendChild(tonightCard());
+  const setup = collegeSetupCard();
+  if (setup) root.appendChild(setup);
   root.appendChild(shareWeekButton());
   root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(Dates.monday(today))));
 
@@ -334,11 +425,16 @@ function renderWeek(root) {
   for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
   if (days.indexOf(UI.selDay) < 0) UI.selDay = days[0];
 
-  let nTasks = 0, nPractice = 0, nGames = 0, nOther = 0;
+  let nTasks = 0, nPractice = 0, nGames = 0, nOther = 0, nTutor = 0, nClub = 0, nJob = 0;
   days.forEach(function (d) {
     nTasks += Store.tasksDueOn(d).length;
     Store.eventsOn(d).forEach(function (e) {
-      if (e.type === 'practice') nPractice++; else if (e.type === 'game') nGames++; else nOther++;
+      if (e.type === 'practice') nPractice++;
+      else if (e.type === 'game') nGames++;
+      else if (e.type === 'tutor') nTutor++;
+      else if (e.type === 'club') nClub++;
+      else if (e.type === 'job') nJob++;
+      else nOther++;
     });
   });
   let nTests = 0, nSessions = 0;
@@ -350,8 +446,11 @@ function renderWeek(root) {
   if (nTests) parts.push(plural(nTests, Labels.college() ? 'exam' : 'test'));
   if (nTasks) parts.push(plural(nTasks, 'task'));
   if (nPractice) parts.push(plural(nPractice, 'practice'));
+  if (nTutor) parts.push(plural(nTutor, 'tutoring block'));
+  if (nClub) parts.push(plural(nClub, 'club'));
+  if (nJob) parts.push(plural(nJob, 'Work-Study / Job shift'));
   if (nGames) parts.push(plural(nGames, 'game'));
-  if (nOther) parts.push(plural(nOther, 'other event'));
+  if (nOther) parts.push(plural(nOther, Labels.college() ? 'class' : 'other event', Labels.college() ? 'classes' : 'other events'));
   if (nSessions) parts.push(plural(nSessions, 'study session'));
 
   function go(weeks, focusKey) {
@@ -367,9 +466,15 @@ function renderWeek(root) {
       h('p', null, parts.length ? parts.join(', ') : 'This is your week calendar. Nothing planned yet.')),
     h('button', { class: 'icon-btn dark', type: 'button', 'aria-label': 'Next week', 'data-k': 'week-next', onclick: function () { go(1, 'week-next'); } }, icon('right'))));
 
+  const setup = collegeSetupCard();
+  if (setup) root.appendChild(setup);
+  const hoursCard = weekHoursCard(start);
+  if (hoursCard) root.appendChild(hoursCard);
   root.appendChild(shareWeekButton());
   root.appendChild(h('div', { class: 'share-week' }, uploadWeekButton(start)));
+  root.appendChild(h('div', { class: 'share-week' }, printWeekButton()));
   root.appendChild(scheduleLinksCard());
+  root.appendChild(printWeekView(start));
 
   root.appendChild(h('div', { class: 'strip', role: 'group', 'aria-label': 'Days of the week' }, days.map(function (d, i) {
     const count = Plan.dayCount(d);
@@ -401,7 +506,9 @@ function renderWeek(root) {
   if (events.length) root.appendChild(section('On the schedule', '', events.map(function (e) { return eventRow(e, sel); })));
   if (tasks.length) root.appendChild(section(Labels.t('dueWeek'), '', tasks.map(function (t) { return taskRow(t, today); })));
   if (!events.length && !tasks.length && !tests.length && !sessions.length) {
-    root.appendChild(h('div', { class: 'empty small' }, h('p', null, 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
+    root.appendChild(h('div', { class: 'empty small' }, h('p', null, Labels.college()
+      ? 'Nothing on this day yet. Tap the orange + to add a class, tutoring, practice, club, Work-Study / Job, exam, or assignment.'
+      : 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
   }
 
   const calItems = [];
