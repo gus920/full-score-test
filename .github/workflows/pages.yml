@@ -50,7 +50,7 @@ jobs:
         run: node tools/check_release.js
       - name: Keep only the app files on the test site
         run: |
-          rm -rf tools .github tests
+          rm -rf tools .github tests site-prod
           find . -name '*.b64' -delete
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
         with:

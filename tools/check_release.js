@@ -18,16 +18,21 @@ if (!verMatch) {
   process.exit(1);
 }
 const version = verMatch[1];
-const expectedCache = 'full-score-v18::';
+const expectedCache = 'full-score-v19::';
 
 const fails = [];
-if (version !== '1.4.3') fails.push('APP_VERSION is ' + version + ', expected 1.4.3');
+if (version !== '1.4.4') fails.push('APP_VERSION is ' + version + ', expected 1.4.4');
 if (readme.indexOf('Version ' + version + '.') < 0) fails.push('README version does not match APP_VERSION');
 if (sw.indexOf("const CACHE_VERSION = '" + expectedCache + "'") < 0) fails.push('sw.js cache version is stale or unscoped');
 if (sw.indexOf('caches.match(') >= 0) fails.push('sw.js still uses global caches.match()');
 if (index.indexOf('noindex, nofollow') < 0) fails.push('index.html is missing the test-build robots tag');
+if (index.indexOf('This is a test build of Full Score. It is not the official site.') < 0) {
+  fails.push('index.html is missing the test-build banner');
+}
 if (!fs.existsSync(path.join(root, 'LICENSE'))) fails.push('LICENSE is missing');
 if (!fs.existsSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'))) fails.push('THIRD-PARTY-NOTICES.txt is missing');
+if (!fs.existsSync(path.join(root, 'tools', 'build_cloudflare.js'))) fails.push('tools/build_cloudflare.js is missing');
+if (!fs.existsSync(path.join(root, '_headers'))) fails.push('_headers is missing');
 if (workflow.indexOf('node tests/run.js') < 0) fails.push('pages workflow does not run tests');
 if (workflow.indexOf('sha256sum -c vendor/ocr/SHA256SUMS.txt') < 0) fails.push('pages workflow dropped SHA256SUMS verification');
 if (/uses: actions\/[a-z0-9-]+@v\d/.test(workflow)) fails.push('pages workflow still uses a floating action tag');

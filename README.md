@@ -6,7 +6,20 @@ Live test page: https://gus920.github.io/full-score-test/
 
 Plans stay on your phone unless you share, copy, back up, or open a calendar or website link. There is no sign in, no ads, and no account. Nothing is sent to us.
 
-Version 1.4.3. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
+Version 1.4.4. Made by The GUS Experience, an educational brand of What-A-Rush Media LLC.
+
+## Production site on Cloudflare Pages
+
+The official app host is https://app.gusexperience.org. Build that folder with:
+
+```
+node tools/build_cloudflare.js
+```
+
+Cloudflare Pages build command: `node tools/build_cloudflare.js`
+Cloudflare Pages output directory: `site-prod`
+
+That production folder has no test build banner and no `noindex` tag. The GitHub Pages test site keeps both.
 
 Copyright (c) 2026 What-A-Rush Media LLC. All rights reserved. See LICENSE and THIRD-PARTY-NOTICES.txt.
 

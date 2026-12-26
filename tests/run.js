@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const files = [
@@ -124,7 +125,8 @@ extra('notices include Leptonica', notices.indexOf('Leptonica') >= 0);
 extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
-extra('service worker cache is v18', swSrc.indexOf('full-score-v18::') >= 0);
+extra('test build banner stays on the test site', indexHtml.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
+extra('service worker cache is v19', swSrc.indexOf('full-score-v19::') >= 0);
 extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
 
 const calSrc = fs.readFileSync(path.join(root, 'calendar.js'), 'utf8');
@@ -225,3 +227,36 @@ console.log('week calendar: checks passed');
 
 if (extraFails) process.exit(1);
 console.log('file checks passed');
+
+const build = spawnSync(process.execPath, [path.join(root, 'tools', 'build_cloudflare.js')], {
+  cwd: root,
+  encoding: 'utf8'
+});
+if (build.status !== 0) {
+  console.error(build.stdout || '');
+  console.error(build.stderr || '');
+  console.error('FAIL cloudflare production build');
+  process.exit(1);
+}
+
+const prodRoot = path.join(root, 'site-prod');
+const prodIndex = fs.readFileSync(path.join(prodRoot, 'index.html'), 'utf8');
+const prodHeaders = fs.readFileSync(path.join(prodRoot, '_headers'), 'utf8');
+const rootIndex = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+extra('production index has no noindex', prodIndex.indexOf('noindex') < 0);
+extra('production index has no test build banner', prodIndex.indexOf('test-banner') < 0 && prodIndex.indexOf('This is a test build of Full Score') < 0);
+extra('production _headers exists', fs.existsSync(path.join(prodRoot, '_headers')));
+extra('production LICENSE exists', fs.existsSync(path.join(prodRoot, 'LICENSE')));
+extra('production THIRD-PARTY-NOTICES exists', fs.existsSync(path.join(prodRoot, 'THIRD-PARTY-NOTICES.txt')));
+extra('production headers include CSP', prodHeaders.indexOf('Content-Security-Policy:') >= 0);
+extra('production headers include frame options', prodHeaders.indexOf('X-Frame-Options:') >= 0);
+extra('production headers include content type options', prodHeaders.indexOf('X-Content-Type-Options:') >= 0);
+extra('production headers include referrer policy', prodHeaders.indexOf('Referrer-Policy:') >= 0);
+extra('production headers include permissions policy', prodHeaders.indexOf('Permissions-Policy:') >= 0);
+extra('root index still keeps noindex for the test site', rootIndex.indexOf('noindex, nofollow') >= 0);
+extra('root index still keeps the test build banner', rootIndex.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
+extra('production mascot image exists', fs.existsSync(path.join(prodRoot, 'assets', 'mascot-160.png')));
+extra('production icon exists', fs.existsSync(path.join(prodRoot, 'assets', 'icon-192.png')));
+
+if (extraFails) process.exit(1);
+console.log('cloudflare production checks passed');
