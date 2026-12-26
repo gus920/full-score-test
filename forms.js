@@ -407,19 +407,21 @@ function openTestSheet(testId) {
       if (t.notes) body.appendChild(h('p', { class: 'sheet-text notes' }, t.notes));
       body.appendChild(h('h3', { class: 'card-title' }, '4-session study plan'));
       body.appendChild(h('div', { class: 'list' }, t.sessions.map(function (s) {
-        return h('div', { class: 'row task' + (s.done ? ' done' : '') },
-          h('button', {
-            class: 'check' + (s.done ? ' on' : ''), type: 'button',
-            'aria-label': (s.done ? 'Mark not done: ' : 'Mark done: ') + s.title,
-            onclick: function () {
-              Store.setSessionDone(t.id, s.id, !s.done);
-              api.close();
-              App.refresh();
-            }
-          }, icon('check', 26)),
-          h('div', { class: 'row-main-static' },
-            h('span', { class: 'row-title' }, s.step + '. ' + s.title),
-            h('span', { class: 'row-sub' }, h('span', { class: 'tag' }, Dates.label(s.date, today)))));
+        return h('div', { class: 'session-block' },
+          h('div', { class: 'row task' + (s.done ? ' done' : '') },
+            h('button', {
+              class: 'check' + (s.done ? ' on' : ''), type: 'button',
+              'aria-label': (s.done ? 'Mark not done: ' : 'Mark done: ') + s.title,
+              onclick: function () {
+                Store.setSessionDone(t.id, s.id, !s.done);
+                api.close();
+                App.refresh();
+              }
+            }, icon('check', 26)),
+            h('div', { class: 'row-main-static' },
+              h('span', { class: 'row-title' }, s.step + '. ' + s.title),
+              h('span', { class: 'row-sub' }, h('span', { class: 'tag' }, Dates.label(s.date, today))))),
+          h('div', { class: 'btn-row' }, calendarActionButtons({ kind: 'session', test: t, session: s })));
       })));
       body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
       body.appendChild(h('div', { class: 'btn-row' },

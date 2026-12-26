@@ -4,6 +4,8 @@
 
 const Cal = (function () {
   const DAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  const UID_HOST = '@fullscore.gusexperience.org';
+  const GOOGLE_IMPORT = 'https://calendar.google.com/calendar/u/0/r/settings/export';
 
   /* Alerts for things with a time (practice, game, rehearsal). Minutes before the start. */
   const TIMED_ALERTS = [
@@ -94,13 +96,18 @@ const Cal = (function () {
     return start;
   }
 
+  function uidPart(v) {
+    return String(v == null ? '' : v).replace(/[^A-Za-z0-9._-]/g, '');
+  }
+
   /* Turns a saved item into a plain description of one calendar entry.
-     item: {kind: 'task', task} or {kind: 'event', event, day, every} */
+     item: {kind: 'task', task} or {kind: 'event', event, day, every}
+     or {kind: 'test', test} or {kind: 'session', test, session} */
   function entryFor(item) {
     if (item.kind === 'task') {
       const t = item.task;
       return {
-        uid: 'task-' + t.id + '@full-score',
+        uid: 'task-' + uidPart(t.id) + UID_HOST,
         title: 'Due: ' + t.title,
         date: t.due,
         allDay: true,
@@ -112,11 +119,11 @@ const Cal = (function () {
     }
     if (item.kind === 'test') {
       const t = item.test;
-      if (!t) return { uid: 'test-missing@full-score', title: 'Test', date: Dates.today(), allDay: true, details: 'From Full Score.', location: '', rrule: '', exdates: [] };
+      if (!t) return { uid: 'test-missing' + UID_HOST, title: 'Test', date: Dates.today(), allDay: true, details: 'From Full Score.', location: '', rrule: '', exdates: [] };
       const timed = !!(t.start && Dates.validTime(t.start));
       const span = timed ? timedEnd(t.date, t.start, '') : null;
       return {
-        uid: 'test-' + t.id + '@full-score',
+        uid: 'test-' + uidPart(t.id) + UID_HOST,
         title: (Labels.college() ? 'Exam: ' : 'Test: ') + t.title,
         date: t.date,
         allDay: !timed,
@@ -124,6 +131,21 @@ const Cal = (function () {
         end: span ? span.time : '',
         endDate: span ? span.date : '',
         details: (t.subject ? t.subject + '. ' : '') + 'From Full Score.',
+        location: '',
+        rrule: '',
+        exdates: []
+      };
+    }
+    if (item.kind === 'session') {
+      const s = item.session;
+      const t = item.test;
+      if (!s || !t) return { uid: 'session-missing' + UID_HOST, title: 'Study session', date: Dates.today(), allDay: true, details: 'From Full Score.', location: '', rrule: '', exdates: [] };
+      return {
+        uid: 'session-' + uidPart(s.id) + UID_HOST,
+        title: 'Study: ' + s.title + ': ' + t.title,
+        date: s.date,
+        allDay: true,
+        details: (t.subject ? t.subject + '. ' : '') + 'Study session from Full Score.',
         location: '',
         rrule: '',
         exdates: []
@@ -137,7 +159,7 @@ const Cal = (function () {
     if (e.type === 'game') extra.push(e.home === 'home' ? 'Home' : 'Away');
     const span = e.start ? timedEnd(date, e.start, e.end) : null;
     const entry = {
-      uid: 'event-' + e.id + (every ? '' : '-' + compactDate(date)) + '@full-score',
+      uid: 'event-' + uidPart(e.id) + (every ? '' : '-' + compactDate(date)) + UID_HOST,
       title: e.title,
       date: date,
       allDay: !e.start,
@@ -164,14 +186,18 @@ const Cal = (function () {
     return { value: durationMinutes(-a.min), label: a.label };
   }
 
-  function build(item, alertId, now) {
-    const entry = entryFor(item);
-    const lines = [
+  function calendarHead() {
+    return [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//The GUS Experience//Full Score ' + APP_VERSION + '//EN',
       'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
+      'METHOD:PUBLISH'
+    ];
+  }
+
+  function veventLines(entry, alertId, now) {
+    const lines = [
       'BEGIN:VEVENT',
       'UID:' + entry.uid,
       'DTSTAMP:' + stampUtc(now || new Date())
@@ -196,8 +222,68 @@ const Cal = (function () {
     if (trig) {
       lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(entry.title), 'TRIGGER:' + trig.value, 'END:VALARM');
     }
-    lines.push('END:VEVENT', 'END:VCALENDAR');
+    lines.push('END:VEVENT');
+    return lines;
+  }
+
+  function pack(lines) {
     return lines.map(fold).join('\r\n') + '\r\n';
+  }
+
+  function build(item, alertId, now) {
+    const entry = entryFor(item);
+    return pack(calendarHead().concat(veventLines(entry, alertId, now), ['END:VCALENDAR']));
+  }
+
+  function weekStartOf(start) {
+    if (Dates.valid(start)) return Dates.monday(start);
+    return Dates.monday(Dates.today());
+  }
+
+  /* Every class, practice, game, test, due assignment, and study session in this Monday to Sunday week. */
+  function weekItems(weekStart) {
+    const days = [];
+    const start = weekStartOf(weekStart);
+    for (let i = 0; i < 7; i++) days.push(Dates.add(start, i));
+    const items = [];
+    days.forEach(function (day) {
+      Store.eventsOn(day).forEach(function (e) {
+        items.push({ kind: 'event', event: e, day: day, every: false });
+      });
+      Store.testsOn(day).forEach(function (t) {
+        items.push({ kind: 'test', test: t });
+      });
+      Store.sessionsOn(day).forEach(function (row) {
+        items.push({ kind: 'session', test: row.test, session: row.session });
+      });
+      Store.tasksDueOn(day).forEach(function (t) {
+        items.push({ kind: 'task', task: t });
+      });
+    });
+    return items;
+  }
+
+  function defaultAlert(item, entry) {
+    if (!entry.allDay) return 'm30';
+    if (item && item.kind === 'session') return 'morning';
+    return 'night';
+  }
+
+  function buildWeek(weekStart, now) {
+    const items = weekItems(weekStart);
+    if (!items.length) return '';
+    const stamp = now || new Date();
+    let lines = calendarHead();
+    items.forEach(function (item) {
+      const entry = entryFor(item);
+      lines = lines.concat(veventLines(entry, defaultAlert(item, entry), stamp));
+    });
+    lines.push('END:VCALENDAR');
+    return pack(lines);
+  }
+
+  function weekFileName(weekStart) {
+    return 'full-score-week-' + weekStartOf(weekStart) + '.ics';
   }
 
   function fileName(item) {
@@ -237,16 +323,14 @@ const Cal = (function () {
     return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   }
 
-  /* Android and desktop: save a .ics file. iOS ignores a download of a blob, especially
-     from the home screen app, so we open the file instead (often in Safari, which can Add it). */
-  function download(item, alertId) {
-    const ics = build(item, alertId);
-    const name = fileName(item);
+  /* Android, Chromebook, and desktop: save a .ics file. iOS ignores a download of a blob, especially
+     from the home screen app, so we open the file instead (often in Safari, which can Add it).
+     A standalone home screen app never navigates away, so the planner stays on screen. */
+  function downloadIcs(ics, name) {
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     if (isIos()) {
       const dataUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
       const win = window.open(dataUrl, '_blank', 'noopener,noreferrer');
-      /* A home screen app can get stuck if this page navigates away to the calendar file. */
       if (!win && !isStandalone()) window.location.href = dataUrl;
       if (!win && isStandalone()) return 'ios-blocked';
       return 'ios-open';
@@ -260,16 +344,32 @@ const Cal = (function () {
     return 'download';
   }
 
+  function download(item, alertId) {
+    return downloadIcs(build(item, alertId), fileName(item));
+  }
+
+  function downloadWeek(weekStart) {
+    const ics = buildWeek(weekStart);
+    if (!ics) return 'empty';
+    return downloadIcs(ics, weekFileName(weekStart));
+  }
+
   return {
     TIMED_ALERTS: TIMED_ALERTS,
     DAY_ALERTS: DAY_ALERTS,
     GOOGLE_BASE: GOOGLE_BASE,
+    GOOGLE_IMPORT: GOOGLE_IMPORT,
+    UID_HOST: UID_HOST,
     entryFor: entryFor,
     alertsFor: alertsFor,
     build: build,
     fileName: fileName,
+    weekItems: weekItems,
+    buildWeek: buildWeek,
+    weekFileName: weekFileName,
     googleLink: googleLink,
     download: download,
+    downloadWeek: downloadWeek,
     isIos: isIos,
     isStandalone: isStandalone
   };
@@ -285,8 +385,15 @@ function eventNeedsCalendarChoice(item) {
   return !!(item && item.kind === 'event' && item.event && item.event.repeat);
 }
 
+function calendarItem(item) {
+  if (item.kind === 'event') return { kind: 'event', event: item.event, day: item.day, every: item.every === true };
+  return item;
+}
+
 function googleCalendarLink(item) {
-  const full = item.kind === 'event' ? { kind: 'event', event: item.event, day: item.day, every: item.every === true } : item;
+  const full = calendarItem(item);
+  /* Repeating plans still get a one tap link for this day. The sheet can add every week. */
+  if (full.kind === 'event') full.every = item.every === true;
   return h('a', {
     class: item.primary ? 'btn btn-primary' : 'btn btn-secondary slim',
     href: Cal.googleLink(full),
@@ -297,7 +404,7 @@ function googleCalendarLink(item) {
 }
 
 function appleCalendarButton(item, primary) {
-  const full = item.kind === 'event' ? { kind: 'event', event: item.event, day: item.day, every: item.every === true } : item;
+  const full = calendarItem(item);
   const label = Cal.isIos() ? 'Open in Apple Calendar' : 'Add to Apple Calendar or other';
   return h('button', {
     class: primary ? 'btn btn-primary' : 'btn btn-secondary slim',
@@ -308,19 +415,85 @@ function appleCalendarButton(item, primary) {
 }
 
 function calendarActionButtons(item) {
-  /* Repeating plans ask "every week" or "just this day" before Google or Apple, so both get the same choice. */
+  const googleFirst = preferGoogleCalendar();
+  const oneDay = { kind: item.kind, task: item.task, test: item.test, session: item.session, event: item.event, day: item.day, every: false, primary: googleFirst };
+  const g = googleCalendarLink(oneDay);
+  /* Repeating plans still ask before Apple or every week, and they also keep a one tap Google link for this day. */
   if (eventNeedsCalendarChoice(item)) {
-    return [h('button', {
+    const choose = h('button', {
       class: 'btn btn-secondary',
       type: 'button',
       'data-k': 'cal-choose',
       onclick: function () { openCalendarSheet({ kind: 'event', event: item.event, day: item.day }); }
-    }, icon('calendar', 22), 'Add to my calendar')];
+    }, icon('calendar', 22), 'Add to my calendar');
+    return googleFirst ? [g, choose] : [choose, g];
   }
-  const googleFirst = preferGoogleCalendar();
-  const g = googleCalendarLink({ kind: item.kind, task: item.task, test: item.test, event: item.event, day: item.day, every: item.every, primary: googleFirst });
   const a = appleCalendarButton(item, !googleFirst);
   return googleFirst ? [g, a] : [a, g];
+}
+
+function uploadWeekButton(weekStart) {
+  return h('button', {
+    class: 'btn btn-secondary',
+    type: 'button',
+    'data-k': 'upload-week',
+    onclick: function () { openWeekUploadSheet(weekStart); }
+  }, icon('calendar', 22), 'Upload week to Google Calendar');
+}
+
+function openWeekUploadSheet(weekStart) {
+  const start = Dates.valid(weekStart) ? Dates.monday(weekStart) : Dates.monday(Dates.today());
+  const s = { step: 1 };
+  openSheet({
+    title: 'Upload week to Google Calendar',
+    build: function (body) {
+      function draw() {
+        clear(body);
+        const items = Cal.weekItems(start);
+        body.appendChild(h('p', { class: 'sheet-text' }, 'Week of ' + Dates.short(start) + '. The file is made on this phone. Google Calendar or Apple Calendar sees it only if you pick the file.'));
+        if (!items.length) {
+          body.appendChild(h('p', { class: 'sheet-text' }, 'Nothing is on this week yet. Add a class, practice, game, test, homework due date, or study session, then come back to upload the week.'));
+          return;
+        }
+        body.appendChild(h('p', { class: 'small-note' }, 'Step ' + s.step + ' of 2'));
+        if (s.step === 1) {
+          body.appendChild(h('h3', { class: 'detail-title' }, 'Download this week\'s calendar file (.ics)'));
+          body.appendChild(h('p', { class: 'sheet-text' }, 'This file has ' + plural(items.length, 'item') + ' for the week, with reminders. Timed events get an alert 30 minutes before. Tests get a reminder the night before.'));
+          body.appendChild(h('button', {
+            class: 'btn btn-primary', type: 'button', 'data-k': 'week-ics',
+            onclick: function () {
+              const mode = Cal.downloadWeek(start);
+              if (mode === 'empty') {
+                toast('Nothing is on this week yet.');
+                draw();
+                return;
+              }
+              if (mode === 'download') toast('Calendar file saved. Next, open Google Calendar Import.');
+              else if (mode === 'ios-blocked') toast('This home screen app could not open the calendar file. Open Full Score in Safari and try again.');
+              else toast('If the file did not open, try this in Safari.');
+              s.step = 2;
+              draw();
+            }
+          }, icon('download', 22), 'Download this week\'s calendar file (.ics)'));
+        } else {
+          body.appendChild(h('h3', { class: 'detail-title' }, 'Open Google Calendar Import'));
+          body.appendChild(h('p', { class: 'sheet-text' }, 'Pick the file you just downloaded to upload your whole week at once. On iPhone or Mac, you can also open the file directly in Apple Calendar.'));
+          body.appendChild(h('a', {
+            class: 'btn btn-primary',
+            href: Cal.GOOGLE_IMPORT,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            'data-k': 'week-import'
+          }, 'Open Google Calendar Import'));
+          body.appendChild(h('button', {
+            class: 'btn btn-quiet', type: 'button', 'data-k': 'week-back',
+            onclick: function () { s.step = 1; draw(); }
+          }, 'Back to download'));
+        }
+      }
+      draw();
+    }
+  });
 }
 
 /* The sheet behind every "Add to my calendar" button. */
@@ -331,7 +504,7 @@ function openCalendarSheet(item) {
     build: function (body) {
       function draw(focusKey) {
         clear(body);
-        const full = item.kind === 'event' ? { kind: 'event', event: item.event, day: item.day, every: s.every } : item;
+        const full = item.kind === 'event' ? { kind: 'event', event: item.event, day: item.day, every: s.every } : calendarItem(item);
         const entry = Cal.entryFor(full);
         const alerts = Cal.alertsFor(entry);
         if (!s.alert || !alerts.some(function (a) { return a.id === s.alert; })) s.alert = entry.allDay ? 'night' : 'm30';

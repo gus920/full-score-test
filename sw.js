@@ -2,11 +2,11 @@
 
 /* Cache Storage is shared by every project on this GitHub Pages site.
    The name includes this install's path so we never delete another project's cache.
-   Change the v17 part on every release, whenever any app file changes. */
+   Change the v18 part on every release, whenever any app file changes. */
 function scopePath() {
   return new URL(self.registration.scope).pathname;
 }
-const CACHE_VERSION = 'full-score-v17::' + scopePath();
+const CACHE_VERSION = 'full-score-v18::' + scopePath();
 /* The photo reader is big, so it has its own cache. It is only saved the first time a kid
    uses Snap a schedule, and it is kept across app updates. Change the ocr version only when vendor/ocr changes. */
 const OCR_VERSION = 'full-score-ocr-v1::' + scopePath();
