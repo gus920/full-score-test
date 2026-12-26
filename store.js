@@ -131,7 +131,8 @@ const Store = (function () {
       tonight: { date: '', done: [] },
       guides: {},
       focus: null,
-      links: []
+      links: [],
+      sampleFill: { name: '', sports: '', thing: '' }
     };
   }
 
@@ -542,6 +543,12 @@ const Store = (function () {
     out.focus = cleanFocus(own(raw, 'focus'));
     const links = own(raw, 'links');
     out.links = cleanList(Array.isArray(links) ? links : [], LIMITS.links, cleanLink);
+    const fill = own(raw, 'sampleFill');
+    out.sampleFill = {
+      name: str(own(fill, 'name'), LIMITS.name),
+      sports: str(own(fill, 'sports'), LIMITS.short),
+      thing: THINGS.indexOf(own(fill, 'thing')) >= 0 ? own(fill, 'thing') : ''
+    };
     return out;
   }
 
@@ -1109,6 +1116,11 @@ const Store = (function () {
       data.tasks = data.tasks.filter(function (t) { return !t.sample; });
       data.events = data.events.filter(function (e) { return !e.sample; });
       data.tests = data.tests.filter(function (t) { return !t.sample; });
+      const fill = data.sampleFill || { name: '', sports: '', thing: '' };
+      if (fill.name && data.profile.name === fill.name) data.profile.name = '';
+      if (fill.sports && data.profile.sports === fill.sports) data.profile.sports = '';
+      if (fill.thing && data.profile.thing === fill.thing) data.profile.thing = '';
+      data.sampleFill = { name: '', sports: '', thing: '' };
       data.flags.sampleWeek = false;
       save();
     },
@@ -1118,10 +1130,20 @@ const Store = (function () {
       (bundle.tasks || []).forEach(function (t) { t.sample = true; Store.saveTask(t); });
       (bundle.events || []).forEach(function (e) { e.sample = true; Store.saveEvent(e); });
       (bundle.tests || []).forEach(function (t) { t.sample = true; Store.saveTest(t); });
+      data.sampleFill = { name: '', sports: '', thing: '' };
       if (bundle.profile) {
-        if (bundle.profile.name && !data.profile.name) data.profile.name = str(bundle.profile.name, LIMITS.name);
-        if (bundle.profile.sports && !data.profile.sports) data.profile.sports = str(bundle.profile.sports, LIMITS.short);
-        if (bundle.profile.thing) data.profile.thing = THINGS.indexOf(bundle.profile.thing) >= 0 ? bundle.profile.thing : data.profile.thing;
+        if (bundle.profile.name && !data.profile.name) {
+          data.profile.name = str(bundle.profile.name, LIMITS.name);
+          data.sampleFill.name = data.profile.name;
+        }
+        if (bundle.profile.sports && !data.profile.sports) {
+          data.profile.sports = str(bundle.profile.sports, LIMITS.short);
+          data.sampleFill.sports = data.profile.sports;
+        }
+        if (bundle.profile.thing && !data.profile.thing && THINGS.indexOf(bundle.profile.thing) >= 0) {
+          data.profile.thing = bundle.profile.thing;
+          data.sampleFill.thing = data.profile.thing;
+        }
       }
       data.profile.welcomed = true;
       data.flags.sampleWeek = true;

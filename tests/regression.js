@@ -206,9 +206,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v15::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v15::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v15::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v16::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v16::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v16::/full-score-test/') === 0);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
 
@@ -258,7 +258,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.0');
+eq('app version', APP_VERSION, '1.4.1');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -334,6 +334,26 @@ eq('app version', APP_VERSION, '1.4.0');
   check('backup keeps imported events', backup.ok && backup.data.events.length >= 2);
   Store.eraseAll();
   eq('erase clears links', (Store.data.links || []).length, 0);
+})();
+
+/* 20. Browser-check follow-ups: sample clear, quiz choices, test calendar entry. */
+(function () {
+  Store.updateProfile('', '');
+  Store.setThing('', '');
+  Store.loadSample(Plan.sampleWeek('high'));
+  check('sample fills a blank name', Store.data.profile.name === 'Jordan');
+  Store.clearSample();
+  eq('clear sample removes the sample name', Store.data.profile.name, '');
+  eq('clear sample removes the sample sport', Store.data.profile.sports, '');
+  const short = Plan.shortAnswer('298 K. Add 273 to 25. No rounding needed.');
+  eq('quiz choice is the short answer', short, '298 K.');
+  const quiz = Plan.quizFromGuide({ id: 'chem-gas-laws', versions: { plain: { tryIt: [
+    { q: 'Convert 25 C', a: '298 K. Add 273 to 25. No rounding needed.' },
+    { q: 'New volume', a: '2.0 L. P1V1 = P2V2.' }
+  ] } } }, 'plain');
+  check('quiz choices stay short', quiz[0].choices.every(function (c) { return c.length < 40; }));
+  const entry = Cal.entryFor({ kind: 'test', test: { id: 'bio1', title: 'Biology quiz', subject: 'Science', date: '2026-12-30', start: '' } });
+  eq('test calendar entry uses the test', entry.title, 'Test: Biology quiz');
 })();
 
 if (__fails) {

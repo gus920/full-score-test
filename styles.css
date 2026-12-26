@@ -444,7 +444,7 @@ textarea.input { resize: vertical; min-height: 88px; }
 
 /* Toast */
 .toast {
-  position: fixed; left: 50%; top: calc(var(--top) + 72px);
+  position: fixed; left: 50%; bottom: calc(88px + var(--bottom)); top: auto;
   transform: translate(-50%, -20px);
   max-width: min(440px, calc(100vw - 32px));
   background: var(--navy); color: var(--white);
@@ -453,6 +453,7 @@ textarea.input { resize: vertical; min-height: 88px; }
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.welcoming .toast { bottom: calc(24px + var(--bottom)); }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { transform: translateY(40px); } to { transform: translateY(0); } }

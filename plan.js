@@ -83,7 +83,7 @@ const Plan = (function () {
         id: 'session:' + row.session.id,
         kind: 'session',
         title: row.session.title + ': ' + row.test.title,
-        note: Labels.t('test') + ' ' + Dates.label(row.test.date, day).toLowerCase(),
+        note: Labels.t('test') + ' ' + Dates.label(row.test.date, day),
         testId: row.test.id,
         sessionId: row.session.id
       });
@@ -151,16 +151,23 @@ const Plan = (function () {
     }).filter(function (c) { return c.front && c.back; });
   }
 
+  function shortAnswer(text) {
+    const raw = String(text || '').trim();
+    const first = raw.split(/(?<=[.!?])\s+/)[0] || raw;
+    return first.length > 72 ? first.slice(0, 69).trim() + '...' : first;
+  }
+
   function quizFromGuide(guide, version) {
     const v = guide.versions[version] || guide.versions.plain;
-    const pool = (v.tryIt || []).map(function (t) { return t.a; });
+    const pool = (v.tryIt || []).map(function (t) { return shortAnswer(t.a); });
     return (v.tryIt || []).map(function (t, i) {
-      const choices = [t.a];
+      const answer = shortAnswer(t.a);
+      const choices = [answer];
       pool.forEach(function (a) {
-        if (choices.length < 4 && a !== t.a && choices.indexOf(a) < 0) choices.push(a);
+        if (choices.length < 4 && a !== answer && choices.indexOf(a) < 0) choices.push(a);
       });
       while (choices.length < 2) choices.push('I need to check my notes.');
-      return { id: 'q' + i, q: t.q, a: t.a, choices: shuffle(choices, guide.id + i) };
+      return { id: 'q' + i, q: t.q, a: answer, full: t.a, choices: shuffle(choices, guide.id + i) };
     });
   }
 
@@ -271,6 +278,7 @@ const Plan = (function () {
     dayCount: dayCount,
     cardsFromGuide: cardsFromGuide,
     quizFromGuide: quizFromGuide,
+    shortAnswer: shortAnswer,
     readiness: readiness,
     sampleWeek: sampleWeek,
     mistakeCount: mistakeCount

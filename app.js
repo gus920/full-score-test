@@ -165,7 +165,6 @@ function renderWelcome(root) {
     box.appendChild(h('h2', null, 'Welcome to ' + APP_NAME_TM + '.'));
     box.appendChild(h('p', { class: 'tagline' }, APP_TAGLINE));
     box.appendChild(h('p', { class: 'trust-line' }, 'Free forever. No account. No ads. Photos stay on your phone.'));
-    box.appendChild(h('p', { class: 'credit-line' }, APP_CREDIT));
     box.appendChild(h('p', { class: 'privacy-line' }, 'Everything stays on this phone.'));
     box.appendChild(h('p', { class: 'scam-line' }, antiScamLine()));
     box.appendChild(chipGroup('I am in', [
