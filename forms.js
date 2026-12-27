@@ -908,6 +908,10 @@ function openSettings() {
 
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'About and legal'),
+        h('button', {
+          class: 'btn btn-secondary', type: 'button', 'data-k': 'share-app-settings',
+          onclick: function () { Share.shareApp(); }
+        }, icon('share', 22), 'Share Full Score'),
         h('div', { class: 'list' }, legalButtons()),
         h('button', { class: 'btn btn-secondary', type: 'button', onclick: function () { openLicenses(); } }, 'Open source licenses'),
         h('p', { class: 'sheet-text' }, 'No account. No ads. No tracking. Your plans stay on this phone unless you share, copy, back up, or open a calendar or website link. If you erase the browser data or this app, they are gone, so back up sometimes.'),

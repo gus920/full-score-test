@@ -74,7 +74,17 @@ const sandbox = {
     querySelectorAll() { return []; },
     contains() { return false; },
     createElement() {
-      return { setAttribute() {}, appendChild() {}, style: {}, classList: { add() {}, remove() {}, toggle() {} } };
+      return {
+        value: '',
+        style: {},
+        classList: { add() {}, remove() {}, toggle() {} },
+        setAttribute() {},
+        appendChild() {},
+        focus() {},
+        select() {},
+        remove() {},
+        parentNode: null
+      };
     },
     createElementNS() {
       return { setAttribute() {}, appendChild() {} };
@@ -126,7 +136,21 @@ extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
 extra('test build banner stays on the test site', indexHtml.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
-extra('service worker cache is v21', swSrc.indexOf('full-score-v21::') >= 0);
+extra('service worker cache is v22', swSrc.indexOf('full-score-v22::') >= 0);
+extra('header has a one tap share button', indexHtml.indexOf('id="share-app-btn"') >= 0 && indexHtml.indexOf('aria-label="Share Full Score"') >= 0);
+extra('share helper uses the public app url', fs.readFileSync(path.join(root, 'share.js'), 'utf8').indexOf('https://app.gusexperience.org') >= 0);
+extra('share copy says 100% free and never forever', (function () {
+  const src = fs.readFileSync(path.join(root, 'share.js'), 'utf8');
+  return src.indexOf('100% free student planner') >= 0 && src.indexOf('100% free forever') < 0;
+})());
+extra('share copy names Google Calendar or Apple Calendar', fs.readFileSync(path.join(root, 'share.js'), 'utf8').indexOf('Google Calendar or Apple Calendar') >= 0);
+extra('app share stays one tap with no extra sheet', (function () {
+  const src = fs.readFileSync(path.join(root, 'share.js'), 'utf8');
+  const start = src.indexOf('function shareApp()');
+  const end = src.indexOf('return {', start);
+  const fn = start >= 0 && end > start ? src.slice(start, end) : '';
+  return fn.indexOf('navigator.share') >= 0 && fn.indexOf('openSheet') < 0 && src.indexOf('Share Full Score™ with friends, parents, and family') >= 0;
+})());
 extra('service worker avoids global caches.match', swSrc.indexOf('caches.match(') < 0);
 extra('service worker precache list omits index.html', (function () {
   const block = /const APP_FILES = \[[\s\S]*?\];/.exec(swSrc);
@@ -281,3 +305,15 @@ if (swRedirect.status !== 0) {
   process.exit(1);
 }
 process.stdout.write(swRedirect.stdout || '');
+
+const shareApp = spawnSync(process.execPath, [path.join(root, 'tests', 'share_app.js')], {
+  cwd: root,
+  encoding: 'utf8'
+});
+if (shareApp.status !== 0) {
+  console.error(shareApp.stdout || '');
+  console.error(shareApp.stderr || '');
+  console.error('FAIL share app checks');
+  process.exit(1);
+}
+process.stdout.write(shareApp.stdout || '');

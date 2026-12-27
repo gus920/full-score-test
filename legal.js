@@ -2,7 +2,7 @@
 /* Privacy Policy, Terms of Use and About. Plain data: each page is a list of sections,
    each section has a heading and short paragraphs. Pages are built with the safe DOM helpers. */
 
-const LEGAL_UPDATED = 'December 26, 2026';
+const LEGAL_UPDATED = 'December 27, 2026';
 
 function antiScamLine() {
   return APP_SHORT_NAME + ' never asks for your password or payment. The optional name field stays on this phone. The only official site is gusexperience.org.';
@@ -47,6 +47,7 @@ const LEGAL_PAGES = {
       { h: 'Share my week with a parent', p: [
         'Share my week writes a short summary on your phone. It leaves the phone only if you choose to share, copy, or text it. The app you send it with then gets the message. We never see it.',
         'Share week image draws a picture of the week on this phone. It leaves the phone only if you share or download it. We never see it.',
+        'Share Full Score sends only the public app link and a short description. It does not include your plans, name, or anything you typed. We never see it.',
         'The summary can include your first name if you typed one, plus dates, titles, whether homework is done, the sport, and times. It does not include homework notes, the location field, reviews, or Time Detective cases. Titles and sport names are included as you typed them, so leave private details out of those.'
       ] },
       { h: 'Make it my sport', p: [
@@ -62,7 +63,7 @@ const LEGAL_PAGES = {
         'The web host that delivers the app files may see your device\'s IP address and keep normal web server logs when you open or update the app. Every website works this way. We do not use that to track or identify you.'
       ] },
       { h: 'Links', p: [
-        'The link to gusexperience.org leaves the app. So do the optional Google Calendar links, including Google Calendar Import. Those sites have their own policies.'
+        'The link to gusexperience.org leaves the app. So do the optional Google Calendar links, including Google Calendar Import, and the GUS Sunday Huddle link. Those sites have their own policies.'
       ] },
       { h: 'Schools', p: [
         'The app has no school accounts and does not receive student data. If a school wants to use it, the school should contact us through gusexperience.org first. Then we can look at school data privacy rules together, for example New York Education Law 2-d.'

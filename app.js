@@ -224,6 +224,11 @@ function buildChrome() {
       bar.appendChild(h('button', { class: 'tab', type: 'button', 'data-tab': t.id, onclick: function () { App.go(t.id); } }, icon(t.icon, 26), h('span', null, t.label)));
     }
   });
+  const shareBtn = document.getElementById('share-app-btn');
+  if (shareBtn) {
+    shareBtn.appendChild(icon('share', 26));
+    shareBtn.addEventListener('click', function () { Share.shareApp(); });
+  }
   document.getElementById('settings-btn').appendChild(icon('settings', 26));
   document.getElementById('settings-btn').addEventListener('click', openSettings);
 }
