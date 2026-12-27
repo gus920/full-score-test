@@ -405,7 +405,11 @@ function googleCalendarLink(item) {
     href: Cal.googleLink(full),
     target: '_blank',
     rel: 'noopener noreferrer',
-    'data-k': 'cal-google'
+    'data-k': 'cal-google',
+    onclick: function (e) {
+      const sheet = e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('.sheet-body') : null;
+      if (sheet) revealShareAppPrompt(sheet);
+    }
   }, 'Add to Google Calendar');
 }
 
@@ -479,6 +483,7 @@ function openWeekUploadSheet(weekStart) {
               if (mode === 'download') toast('Calendar file saved. Next, open Google Calendar Import.');
               else if (mode === 'ios-blocked') toast('This home screen app could not open the calendar file. Open Full Score in Safari and try again.');
               else toast('If the file did not open, try this in Safari.');
+              s.exported = true;
               s.step = 2;
               draw();
             }
@@ -497,6 +502,7 @@ function openWeekUploadSheet(weekStart) {
             class: 'btn btn-quiet', type: 'button', 'data-k': 'week-back',
             onclick: function () { s.step = 1; draw(); }
           }, 'Back to download'));
+          if (s.exported) revealShareAppPrompt(body);
         }
       }
       draw();
@@ -506,7 +512,7 @@ function openWeekUploadSheet(weekStart) {
 
 /* The sheet behind every "Add to my calendar" button. */
 function openCalendarSheet(item) {
-  const s = { every: item.kind === 'event' && item.event.repeat, alert: '' };
+  const s = { every: item.kind === 'event' && item.event.repeat, alert: '', exported: false };
   openSheet({
     title: 'Add to my calendar',
     build: function (body) {
@@ -538,7 +544,8 @@ function openCalendarSheet(item) {
         const appleLabel = ios ? 'Open in Apple Calendar' : 'Add to Apple Calendar or other';
         const googleBtn = h('a', {
           class: 'btn ' + (googleFirst ? 'btn-primary' : 'btn-secondary slim'),
-          href: Cal.googleLink(full), target: '_blank', rel: 'noopener noreferrer', 'data-k': 'cal-google'
+          href: Cal.googleLink(full), target: '_blank', rel: 'noopener noreferrer', 'data-k': 'cal-google',
+          onclick: function () { s.exported = true; revealShareAppPrompt(body); }
         }, 'Add to Google Calendar');
         const appleBtn = h('button', {
           class: 'btn ' + (googleFirst ? 'btn-secondary slim' : 'btn-primary'),
@@ -549,6 +556,8 @@ function openCalendarSheet(item) {
             else if (mode === 'ios-blocked') toast('This home screen app could not open the calendar file. Use Add to Google Calendar, or open Full Score in Safari and try again.');
             else if (home) toast('If Calendar did not open, use Add to Google Calendar, or try this in Safari.');
             else toast('If Calendar did not open, tap Add to Google Calendar.');
+            s.exported = true;
+            revealShareAppPrompt(body);
           }
         }, icon('calendar', 22), appleLabel);
         body.appendChild(h('div', { class: 'btn-row' }, googleFirst ? [googleBtn, appleBtn] : [appleBtn, googleBtn]));
@@ -563,6 +572,11 @@ function openCalendarSheet(item) {
         }
         body.appendChild(h('p', { class: 'small-note' }, 'The reminder choices above go with the Apple Calendar file. Google Calendar uses your usual Google alerts. You can change the default in Settings.'));
         body.appendChild(h('p', { class: 'small-note' }, CAL_COPY_NOTE));
+        if (s.exported) {
+          const prompt = shareAppPrompt();
+          body.appendChild(prompt);
+          if (!focusKey && prompt.scrollIntoView) prompt.scrollIntoView({ block: 'nearest' });
+        }
         if (focusKey) {
           const el = body.querySelector('[data-k="' + focusKey + '"]');
           if (el) el.focus();

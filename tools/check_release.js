@@ -18,10 +18,10 @@ if (!verMatch) {
   process.exit(1);
 }
 const version = verMatch[1];
-const expectedCache = 'full-score-v21::';
+const expectedCache = 'full-score-v22::';
 
 const fails = [];
-if (version !== '1.4.6') fails.push('APP_VERSION is ' + version + ', expected 1.4.6');
+if (version !== '1.4.7') fails.push('APP_VERSION is ' + version + ', expected 1.4.7');
 if (readme.indexOf('Version ' + version + '.') < 0) fails.push('README version does not match APP_VERSION');
 if (sw.indexOf("const CACHE_VERSION = '" + expectedCache + "'") < 0) fails.push('sw.js cache version is stale or unscoped');
 if (sw.indexOf('caches.match(') >= 0) fails.push('sw.js still uses global caches.match()');

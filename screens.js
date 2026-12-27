@@ -8,7 +8,8 @@ const UI = {
   timerId: null,
   focusTimerId: null,
   reviewDraft: null,
-  reviewKey: ''
+  reviewKey: '',
+  shareAfterReview: false
 };
 
 function stopTimer() {
@@ -26,6 +27,7 @@ function resetPlannerUi(opts) {
   UI.det = { mode: 'home' };
   UI.reviewDraft = null;
   UI.reviewKey = '';
+  UI.shareAfterReview = false;
   if (!fromRemote && typeof Store !== 'undefined' && Store.setFocus) Store.setFocus(null);
 }
 
@@ -971,11 +973,18 @@ function renderReview(root) {
     h('button', {
       class: 'btn btn-primary', type: 'button', onclick: function () {
         const savedReview = Store.saveReview(key, draft);
+        if (savedReview) UI.shareAfterReview = true;
         App.refresh();
         if (!savedReview) toast('Could not save.');
-        else toastIfSaved('Review saved. Nice film study.');
+        else {
+          toastIfSaved('Review saved. Nice film study.');
+          const prompt = document.querySelector('#view .share-app-prompt');
+          if (prompt && prompt.scrollIntoView) prompt.scrollIntoView({ block: 'nearest' });
+        }
       }
     }, Store.data.reviews[key] ? 'Update my review' : 'Save my review')));
+
+  if (UI.shareAfterReview) root.appendChild(shareAppPrompt());
 
   const past = Object.keys(Store.data.reviews).filter(function (k) { return k !== key; }).sort().reverse();
   if (past.length) {

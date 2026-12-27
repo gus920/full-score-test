@@ -4,6 +4,7 @@
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const OFFICIAL_URL = 'https://gusexperience.org';
+const HUDDLE_URL = 'https://thegusexperience.substack.com';
 
 const ICONS = {
   today: [['rect', { x: 3, y: 4, width: 18, height: 17, rx: 3 }], ['path', { d: 'M8 2v4M16 2v4M3 10h18M9 16l2 2 4-4' }]],
@@ -60,7 +61,7 @@ function safeAttr(name, value) {
   if (name.slice(0, 2) === 'on') return false;
   if (name === 'href') {
     const v = String(value);
-    if (v === OFFICIAL_URL || v.slice(0, 5) === 'blob:') return true;
+    if (v === OFFICIAL_URL || v === HUDDLE_URL || v.slice(0, 5) === 'blob:') return true;
     /* Messages fallback, built only by Share.smsHref. Apostrophes are encoded there. */
     if (v.indexOf('sms:?&body=') === 0 && !/[\s"'<>]/.test(v)) return true;
     /* Google Calendar: the host and path must match. Query text may contain names. */
@@ -158,6 +159,11 @@ function isGoogleCalendarImportHref(v) {
 /* The one external link in the app. The address is fixed in code, never built from user data. */
 function officialLink(text) {
   return h('a', { class: 'link', href: OFFICIAL_URL, target: '_blank', rel: 'noopener noreferrer' }, text);
+}
+
+/* Fixed GUS Sunday Huddle link. The address is never built from user data. */
+function huddleLink(text) {
+  return h('a', { class: 'link huddle-link', href: HUDDLE_URL, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 
 /* ---------- Sheets and pages ---------- */

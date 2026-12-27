@@ -219,6 +219,69 @@ const Share = (function () {
     }
   };
 
+  /* Public app share. One tap. No sheet. Plans stay on this phone. */
+  const APP_SHARE_TITLE = 'Full Score™ Student Planner';
+  const APP_SHARE_TEXT = 'Check out Full Score™, a 100% free student planner with no login and full on-device privacy. Export your week straight to Google Calendar or Apple Calendar.';
+  const APP_SHARE_URL = 'https://app.gusexperience.org';
+  const APP_SHARE_COPIED = 'Link copied! Share it with friends, parents, or family.';
+  const APP_SHARE_HOLD = 'Copy this link: https://app.gusexperience.org';
+
+  function appSharePayload() {
+    return { title: APP_SHARE_TITLE, text: APP_SHARE_TEXT, url: APP_SHARE_URL };
+  }
+
+  function appShareMessage() {
+    return APP_SHARE_TEXT + ' ' + APP_SHARE_URL;
+  }
+
+  function copyAppShare() {
+    const text = appShareMessage();
+    const done = function () { toast(APP_SHARE_COPIED); };
+    const manual = function () {
+      let ok = false;
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.setAttribute('aria-hidden', 'true');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        if (area.focus) area.focus();
+        if (area.select) area.select();
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        if (area.remove) area.remove();
+        else if (area.parentNode) area.parentNode.removeChild(area);
+      } catch (e) { ok = false; }
+      if (ok) done(); else toast(APP_SHARE_HOLD);
+    };
+    if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, manual);
+    } else manual();
+  }
+
+  function shareApp() {
+    const payload = appSharePayload();
+    if (typeof navigator.share !== 'function') {
+      copyAppShare();
+      return;
+    }
+    let result;
+    try {
+      result = navigator.share(payload);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      copyAppShare();
+      return;
+    }
+    if (result && typeof result.then === 'function') {
+      result.catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        copyAppShare();
+      });
+    }
+  }
+
   return {
     build: build,
     daysFor: daysFor,
@@ -230,9 +293,33 @@ const Share = (function () {
     copy: copy,
     shareOrCopy: shareOrCopy,
     smsHref: smsHref,
-    shareTitle: shareTitle
+    shareTitle: shareTitle,
+    appSharePayload: appSharePayload,
+    appShareMessage: appShareMessage,
+    copyAppShare: copyAppShare,
+    shareApp: shareApp,
+    APP_SHARE_TITLE: APP_SHARE_TITLE,
+    APP_SHARE_TEXT: APP_SHARE_TEXT,
+    APP_SHARE_URL: APP_SHARE_URL,
+    APP_SHARE_COPIED: APP_SHARE_COPIED
   };
 })();
+
+function shareAppPrompt() {
+  return h('div', { class: 'share-app-prompt' },
+    h('button', {
+      class: 'btn btn-secondary', type: 'button', 'data-k': 'share-app',
+      onclick: function () { Share.shareApp(); }
+    }, icon('share', 22), 'Share Full Score™ with friends, parents, and family'),
+    h('p', { class: 'small-note' }, huddleLink('GUS Sunday Huddle')));
+}
+
+function revealShareAppPrompt(body) {
+  if (!body || (body.querySelector && body.querySelector('.share-app-prompt'))) return;
+  const prompt = shareAppPrompt();
+  body.appendChild(prompt);
+  if (prompt.scrollIntoView) prompt.scrollIntoView({ block: 'nearest' });
+}
 
 function shareWeekButton() {
   const wrap = h('div', { class: 'share-week' });

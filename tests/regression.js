@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v21::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v21::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v21::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v22::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v22::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v22::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.6');
+eq('app version', APP_VERSION, '1.4.7');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -529,6 +529,21 @@ eq('app version', APP_VERSION, '1.4.6');
   }));
   check('older college saves still restore', old.ok === true && old.data.events[0].title === 'Library shift' && old.data.events[0].type === 'practice');
   Store.setLevel('high');
+})();
+
+/* 24. Share Full Score uses the public link only, with the approved wording. */
+(function () {
+  const payload = Share.appSharePayload();
+  eq('share title', payload.title, 'Full Score™ Student Planner');
+  eq('share text', payload.text, 'Check out Full Score™, a 100% free student planner with no login and full on-device privacy. Export your week straight to Google Calendar or Apple Calendar.');
+  eq('share url', payload.url, 'https://app.gusexperience.org');
+  check('share text says 100% free', payload.text.indexOf('100% free') >= 0);
+  check('share text never says forever', payload.text.indexOf('forever') < 0 && Share.appShareMessage().indexOf('forever') < 0);
+  check('share text names both calendars', payload.text.indexOf('Google Calendar or Apple Calendar') >= 0);
+  check('share copy has no em dash', payload.text.indexOf('\u2014') < 0 && payload.text.indexOf('\u2013') < 0 && Share.APP_SHARE_COPIED.indexOf('\u2014') < 0);
+  check('share helper is ready', typeof Share.shareApp === 'function' && typeof Share.copyAppShare === 'function');
+  check('share prompt builder is ready', typeof shareAppPrompt === 'function' && typeof revealShareAppPrompt === 'function');
+  check('huddle link helper is ready', typeof huddleLink === 'function' && HUDDLE_URL === 'https://thegusexperience.substack.com');
 })();
 
 if (__fails) {
