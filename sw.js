@@ -6,7 +6,7 @@
 function scopePath() {
   return new URL(self.registration.scope).pathname;
 }
-const CACHE_VERSION = 'full-score-v22::' + scopePath();
+const CACHE_VERSION = 'full-score-v23::' + scopePath();
 /* The photo reader is big, so it has its own cache. It is only saved the first time a kid
    uses Snap a schedule, and it is kept across app updates. Change the ocr version only when vendor/ocr changes. */
 const OCR_VERSION = 'full-score-ocr-v1::' + scopePath();

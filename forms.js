@@ -184,16 +184,17 @@ function openAddSheet(opts) {
     let nameLabel = Labels.t('practiceQ');
     let namePh = Labels.t('practicePh');
     let extraLabel = Labels.t('sportQ');
-    let extraPh = college ? 'Basketball' : 'Basketball';
+    let extraPh = 'Basketball';
+    let locationPh = college ? 'Campus library' : 'Main gym';
     if (s.kind === 'tutor') {
       nameLabel = 'Tutoring name';
       namePh = college ? Labels.t('tutorPh') : 'Math tutoring';
       extraLabel = college ? Labels.t('tutorQ') : 'Tutor (optional)';
       extraPh = 'Campus tutoring center';
     } else if (s.kind === 'club') {
-      nameLabel = 'Club or organization';
+      nameLabel = college ? Labels.t('clubNameQ') : 'Club or organization';
       namePh = college ? Labels.t('clubPh') : 'Robotics club';
-      extraLabel = college ? Labels.t('clubQ') : 'Group (optional)';
+      extraLabel = college ? Labels.t('clubExtraQ') : 'Group (optional)';
       extraPh = college ? 'Debate club' : 'Robotics club';
     } else if (s.kind === 'job') {
       nameLabel = 'Work-Study / Job';
@@ -205,13 +206,19 @@ function openAddSheet(opts) {
       namePh = 'Chemistry lecture';
       extraLabel = 'Building or room (optional)';
       extraPh = 'Science hall';
+    } else if (s.kind === 'other') {
+      nameLabel = Labels.t('activityQ');
+      namePh = Labels.t('activityPh');
+      extraLabel = Labels.t('activityExtraQ');
+      extraPh = Labels.t('activityExtraPh');
+      locationPh = 'Auditorium';
     }
     return [
       field(nameLabel, titleInput(namePh)),
       field(extraLabel, textInput('sport', extraPh)),
       dateInput(s.repeat ? 'Starts on' : 'Day'),
       timeRow(),
-      field('Location (optional)', textInput('location', college ? 'Campus library' : 'Main gym'))
+      field('Location (optional)', textInput('location', locationPh))
     ].concat(Store.canRepeat(s.kind) ? repeatFields(refocus) : []);
   }
 
@@ -234,7 +241,7 @@ function openAddSheet(opts) {
   function otherFields(refocus) {
     if (Labels.college() || Store.canRepeat(s.kind)) return commitmentFields(refocus);
     return [
-      field('What is it?', titleInput('Rehearsal')),
+      field(Labels.t('activityQ'), titleInput(Labels.t('activityPh'))),
       dateInput('Day'),
       h('div', { class: 'two-col' },
         field('Time (optional)', h('input', { class: 'input', type: 'time', value: s.start, onchange: function (e) { s.start = e.target.value; } })),
@@ -577,7 +584,7 @@ function backupSummary(sum) {
   if (sum.tutors) parts.push(plural(sum.tutors, 'tutoring block'));
   if (sum.clubs) parts.push(plural(sum.clubs, 'club'));
   if (sum.jobs) parts.push(plural(sum.jobs, 'Work-Study / Job shift'));
-  if (sum.other) parts.push(plural(sum.other, Labels.college() ? 'class' : 'other event'));
+  if (sum.other) parts.push(plural(sum.other, Labels.college() ? 'class' : 'activity', Labels.college() ? 'classes' : 'activities'));
   if (sum.links) parts.push(plural(sum.links, 'schedule link'));
   parts.push(plural(sum.cases, 'Time Detective case'));
   parts.push(plural(sum.reviews, 'weekly review'));
@@ -624,7 +631,7 @@ function openSettings() {
       body.appendChild(h('section', { class: 'set-sec' },
         h('h3', null, 'About you'),
         field('What should I call you?', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.name, value: name, autocomplete: 'off', oninput: function (e) { name = e.target.value; } }), 'Optional. Stays on this phone. A nickname works.'),
-        field('Your sport or sports', h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, value: sports, autocomplete: 'off', oninput: function (e) { sports = e.target.value; } })),
+        field(Labels.t('profileSportSettings'), h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, value: sports, autocomplete: 'off', oninput: function (e) { sports = e.target.value; } }), Labels.college() ? 'Optional. Team, club, or job name.' : 'Optional. Team sport, club, band, theater, or similar.'),
         h('button', {
           class: 'btn btn-primary', type: 'button',
           onclick: function () { Store.updateProfile(name, sports); App.refresh(); toastIfSaved('Saved.'); }

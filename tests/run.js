@@ -136,7 +136,7 @@ extra('notices include traineddata', notices.indexOf('traineddata') >= 0);
 extra('notices mention first-party SVG icons', notices.indexOf('original first-party drawings') >= 0);
 extra('robots noindex is set', indexHtml.indexOf('noindex, nofollow') >= 0);
 extra('test build banner stays on the test site', indexHtml.indexOf('This is a test build of Full Score. It is not the official site.') >= 0);
-extra('service worker cache is v22', swSrc.indexOf('full-score-v22::') >= 0);
+extra('service worker cache is v23', swSrc.indexOf('full-score-v23::') >= 0);
 extra('header has a one tap share button', indexHtml.indexOf('id="share-app-btn"') >= 0 && indexHtml.indexOf('aria-label="Share Full Score"') >= 0);
 extra('share helper uses the public app url', fs.readFileSync(path.join(root, 'share.js'), 'utf8').indexOf('https://app.gusexperience.org') >= 0);
 extra('share copy says 100% free and never forever', (function () {
@@ -197,7 +197,10 @@ const weekTests = `
   check('week file is a calendar', weekIcs.indexOf('BEGIN:VCALENDAR') === 0 && weekIcs.indexOf('END:VCALENDAR') >= 0);
   check('week file has class practice and game', weekIcs.indexOf('SUMMARY:Chemistry lecture') >= 0 && weekIcs.indexOf('SUMMARY:Practice\\\\, gym\\\\; A') >= 0 && weekIcs.indexOf("SUMMARY:Game vs O'Brien") >= 0);
   check('week file has assignment and test', weekIcs.indexOf('SUMMARY:Due: Lab\\\\, notes\\\\; page 2') >= 0 && weekIcs.indexOf('SUMMARY:Test: Biology quiz') >= 0);
-  check('week file has a study session', weekIcs.indexOf('SUMMARY:Study:') >= 0);
+  Store.saveTest({ id: 'exam-soon', title: 'Biology quiz soon', subject: 'Science', date: Dates.add(Dates.today(), 6), start: '', notes: '', done: false, doneOn: '' });
+  const studyMonday = Dates.monday(Dates.today());
+  const studyWeekIcs = Cal.buildWeek(studyMonday, new Date()) + Cal.buildWeek(Dates.add(studyMonday, 7), new Date());
+  check('week file has a study session', studyWeekIcs.indexOf('SUMMARY:Study:') >= 0);
   check('timed events get a 30 min alarm', weekIcs.indexOf('TRIGGER:-PT30M') >= 0);
   check('tests get a night before alarm', weekIcs.indexOf('BEGIN:VALARM') >= 0 && weekIcs.indexOf('TRIGGER:-PT360M') >= 0);
   check('week uids use the full score host', weekIcs.indexOf('@fullscore.gusexperience.org') >= 0 && weekIcs.indexOf('@full-score') < 0);

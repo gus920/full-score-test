@@ -207,9 +207,9 @@ Store.init(function () {});
   const path = '/full-score-test/';
   check('other project cache is left alone', fullScoreOwnsCache('portfolio-v3', path) === false);
   check('legacy full score cache is ours', fullScoreOwnsCache('full-score-v13', path) === true);
-  check('this path cache is ours', fullScoreOwnsCache('full-score-v22::/full-score-test/', path) === true);
-  check('other install cache is not ours', fullScoreOwnsCache('full-score-v22::/other-app/', path) === false);
-  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v22::/full-score-test/') === 0);
+  check('this path cache is ours', fullScoreOwnsCache('full-score-v23::/full-score-test/', path) === true);
+  check('other install cache is not ours', fullScoreOwnsCache('full-score-v23::/other-app/', path) === false);
+  check('current cache name is scoped', CACHE_VERSION.indexOf('full-score-v23::/full-score-test/') === 0);
   check('service worker does not use global caches.match', CACHE_VERSION && true);
   check('ocr cache name is scoped', OCR_VERSION.indexOf('full-score-ocr-v1::/full-score-test/') === 0);
 })();
@@ -260,7 +260,7 @@ Store.init(function () {});
 })();
 
 /* Version bump is the signal testers' phones use. */
-eq('app version', APP_VERSION, '1.4.7');
+eq('app version', APP_VERSION, '1.4.8');
 
 /* 18. Tests, study plans, streak, college level, and schema 1 backups. */
 (function () {
@@ -486,8 +486,9 @@ eq('app version', APP_VERSION, '1.4.7');
   }, '');
   check('a free Work-Study / Job slot is not flagged', clear.length === 0);
 
+  const examDate = Dates.add(Dates.today(), 6);
   const exam = Store.saveTest({
-    id: 'college-exam', title: 'Chemistry midterm', subject: 'Chemistry', date: '2026-12-27', start: '10:00', notes: '', done: false, doneOn: ''
+    id: 'college-exam', title: 'Chemistry midterm', subject: 'Chemistry', date: examDate, start: '10:00', notes: '', done: false, doneOn: ''
   });
   check('college study plan is created', !!(exam && exam.sessions && exam.sessions.length === 4));
   check('new study blocks get times', exam.sessions.every(function (s) { return !!s.start && !!s.end; }));
@@ -504,7 +505,9 @@ eq('app version', APP_VERSION, '1.4.7');
   check('week hours include clubs', hours.club > 0);
   check('week hours include practice', hours.practice > 0);
   check('week hours include classes', hours.classItem > 0);
-  check('week hours include study blocks', hours.study > 0);
+  const studyWeek = Dates.monday(Dates.today());
+  const studyHours = Store.weekHours(studyWeek).study + Store.weekHours(Dates.add(studyWeek, 7)).study;
+  check('week hours include study blocks', studyHours > 0);
 
   const weekIcs = Cal.buildWeek('2026-12-21', new Date('2026-12-22T12:00:00Z'));
   check('week file includes Work-Study / Job', weekIcs.indexOf('SUMMARY:Work-Study library shift') >= 0);
@@ -544,6 +547,34 @@ eq('app version', APP_VERSION, '1.4.7');
   check('share helper is ready', typeof Share.shareApp === 'function' && typeof Share.copyAppShare === 'function');
   check('share prompt builder is ready', typeof shareAppPrompt === 'function' && typeof revealShareAppPrompt === 'function');
   check('huddle link helper is ready', typeof huddleLink === 'function' && HUDDLE_URL === 'https://thegusexperience.substack.com');
+})();
+
+/* 25. Optional activity labels stay distinct, and old Other events still load. */
+(function () {
+  Store.setLevel('middle');
+  eq('middle school other add label', Labels.t('other'), 'Activity');
+  eq('middle school sport field', Labels.t('sportQ'), 'Team sport (optional)');
+  eq('middle school activity extra field', Labels.t('activityExtraQ'), 'Club, band, or group (optional)');
+  eq('middle school profile field', Labels.t('profileSportQ'), 'Sport or activity (optional)');
+  check('middle school add list uses Activity', Labels.addKinds().some(function (k) { return k[0] === 'other' && k[1] === 'Activity'; }));
+  check('middle school add list still has Practice', Labels.addKinds().some(function (k) { return k[0] === 'practice' && k[1] === 'Practice'; }));
+  Store.setLevel('high');
+  eq('high school other add label', Labels.t('other'), 'Activity');
+  eq('high school sport field', Labels.t('sportQ'), 'Team sport (optional)');
+  Store.setLevel('college');
+  eq('college club name field', Labels.t('clubNameQ'), 'Club meeting name');
+  eq('college club extra field', Labels.t('clubExtraQ'), 'Group (optional)');
+  check('college club labels are not the same', Labels.t('clubNameQ') !== Labels.t('clubExtraQ') && Labels.t('clubQ') !== Labels.t('clubExtraQ'));
+  eq('college profile field', Labels.t('profileSportSettings'), 'Team, club, or Work-Study / Job');
+  const oldOther = Store.parseBackup(JSON.stringify({
+    app: 'full-score', schema: 2,
+    profile: { name: 'Sam', sports: 'Band', welcomed: true, level: 'middle' },
+    tasks: [],
+    events: [{ id: 'old-other', type: 'other', title: 'Winter concert', sport: 'Band', date: '2026-12-12', start: '19:00', end: '20:30', repeat: false, days: [], skips: [], home: 'home', location: 'Auditorium' }],
+    tests: [], cases: [], reviews: {}
+  }));
+  check('old Other events still restore', oldOther.ok === true && oldOther.data.events[0].type === 'other' && oldOther.data.events[0].title === 'Winter concert' && oldOther.data.events[0].sport === 'Band');
+  Store.setLevel('high');
 })();
 
 if (__fails) {

@@ -464,7 +464,7 @@ function openWeekUploadSheet(weekStart) {
         if (!items.length) {
           body.appendChild(h('p', { class: 'sheet-text' }, Labels.college()
             ? 'Nothing is on this week yet. Add a class, tutoring, practice, club, Work-Study / Job, exam, assignment, or study session, then come back to upload the week.'
-            : 'Nothing is on this week yet. Add a class, practice, game, test, homework due date, or study session, then come back to upload the week.'));
+            : 'Nothing is on this week yet. Add a practice, activity, game, test, homework due date, or study session, then come back to upload the week.'));
           return;
         }
         body.appendChild(h('p', { class: 'small-note' }, 'Step ' + s.step + ' of 2'));
