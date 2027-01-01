@@ -66,7 +66,7 @@ const Share = (function () {
             ? (es() ? 'Club' : 'Club')
             : e.type === 'job'
               ? (es() ? 'Trabajo' : 'Work-Study / Job')
-              : (es() ? 'Ensayo o evento' : (Labels.college() ? 'Class or lecture' : 'Rehearsal or event'));
+              : (es() ? 'Actividad' : (Labels.college() ? 'Class or lecture' : 'Activity'));
     const time = rangeText(e.start, e.end);
     const parts = [type + ': ' + (e.title || '')];
     if (e.sport) parts.push(e.sport);

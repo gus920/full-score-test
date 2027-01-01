@@ -190,8 +190,9 @@ function renderWelcome(root) {
     box.appendChild(field('What should I call you? (optional)',
       h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.name, autocomplete: 'off', value: name, oninput: function (e) { name = e.target.value; } }),
       'Stays on this phone. You can leave it blank or use a nickname.'));
-    box.appendChild(field(level === 'college' ? 'Team, club, or Work-Study / Job (optional)' : 'Your sport or sports (optional)',
-      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', value: sports, oninput: function (e) { sports = e.target.value; } })));
+    box.appendChild(field(level === 'college' ? 'Team, club, or Work-Study / Job (optional)' : 'Sport or activity (optional)',
+      h('input', { class: 'input', type: 'text', maxlength: Store.LIMITS.short, autocomplete: 'off', value: sports, oninput: function (e) { sports = e.target.value; } }),
+      level === 'college' ? 'Team, club, or job name. You can leave it blank.' : 'Team sport, club, band, theater, or similar.'));
     box.appendChild(h('p', { class: 'small-note' }, Labels.t('underAge')));
     box.appendChild(h('button', {
       class: 'btn btn-primary', type: 'button', 'data-k': 'try-sample',

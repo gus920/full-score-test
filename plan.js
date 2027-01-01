@@ -250,7 +250,7 @@ const Plan = (function () {
       ],
       events: [
         {
-          id: uid(), type: 'practice', title: music ? 'Band rehearsal' : 'Practice', sport: music ? 'Band' : 'Basketball',
+          id: uid(), type: music ? 'other' : 'practice', title: music ? 'Band rehearsal' : 'Practice', sport: music ? 'Band' : 'Basketball',
           date: mon, start: music ? '15:30' : '16:00', end: music ? '16:30' : '17:30', repeat: true, days: music ? [0, 2] : [0, 2, 4],
           skips: [], home: 'home', location: '', sample: true
         },

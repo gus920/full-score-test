@@ -159,7 +159,7 @@ function weekHoursCard(start) {
     rows.push(['Practice', hours.practice]);
     rows.push(['Games', hours.game]);
     rows.push(['Study blocks', hours.study]);
-    if (hours.other) rows.push(['Other', hours.other]);
+    if (hours.other) rows.push([Labels.t('other'), hours.other]);
   }
   const shown = rows.filter(function (r) { return r[1] > 0; });
   if (!shown.length) return null;
@@ -452,7 +452,7 @@ function renderWeek(root) {
   if (nClub) parts.push(plural(nClub, 'club'));
   if (nJob) parts.push(plural(nJob, 'Work-Study / Job shift'));
   if (nGames) parts.push(plural(nGames, 'game'));
-  if (nOther) parts.push(plural(nOther, Labels.college() ? 'class' : 'other event', Labels.college() ? 'classes' : 'other events'));
+  if (nOther) parts.push(plural(nOther, Labels.college() ? 'class' : 'activity', Labels.college() ? 'classes' : 'activities'));
   if (nSessions) parts.push(plural(nSessions, 'study session'));
 
   function go(weeks, focusKey) {
@@ -510,7 +510,7 @@ function renderWeek(root) {
   if (!events.length && !tasks.length && !tests.length && !sessions.length) {
     root.appendChild(h('div', { class: 'empty small' }, h('p', null, Labels.college()
       ? 'Nothing on this day yet. Tap the orange + to add a class, tutoring, practice, club, Work-Study / Job, exam, or assignment.'
-      : 'Nothing on this day yet. Tap the orange + to add a practice, a test, or homework.')));
+      : 'Nothing on this day yet. Tap the orange + to add a practice, an activity, a test, or homework.')));
   }
 
   const calItems = [];
